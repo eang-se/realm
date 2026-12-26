@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_open_online"
+        android:icon="@drawable/ic_vec_open_in_new"
+        android:title="在线版"
+        app:iconTint="@color/textColorPrimary"
+        app:showAsAction="always" />
+</menu>

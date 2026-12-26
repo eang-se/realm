@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_downloads"
+        android:icon="@drawable/ic_vec_download"
+        android:title="下载管理"
+        app:iconTint="@color/textColorPrimary"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_cache"
+        android:title="缓存管理"
+        app:showAsAction="never" />
+</menu>

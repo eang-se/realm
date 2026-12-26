@@ -1,0 +1,33 @@
+# Gradle & IDE
+.gradle/
+.kotlin/
+.idea/
+*.iml
+build/
+app/build/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Local config & signing secrets (NEVER commit)
+local.properties
+*.jks
+*.keystore
+*.p12
+
+# Build artifacts
+*.apk
+*.aab
+
+# Legacy unpacked FusionApp dump files in local workspace
+/pages/
+/lua/
+/images/
+/theme/
+/AndroidManifest.xml
+/app.json
+/icon.png
+
+# OS files
+.DS_Store
+Thumbs.db

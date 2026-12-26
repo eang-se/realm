@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Realm" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brandPrimary</item>
+        <item name="colorOnPrimary">@color/brandOnPrimary</item>
+        <item name="colorPrimaryContainer">@color/brandPrimaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/brandOnPrimaryContainer</item>
+        <item name="colorSecondary">@color/brandSecondary</item>
+        <item name="colorSecondaryContainer">@color/brandSecondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/brandOnSecondaryContainer</item>
+        <item name="colorSurface">@color/surfaceCard</item>
+        <item name="colorOnSurface">@color/textColorPrimary</item>
+        <item name="colorSurfaceVariant">@color/surfaceCardVariant</item>
+        <item name="colorOnSurfaceVariant">@color/textColorSecondary</item>
+        <item name="colorSurfaceContainerLowest">@color/surfacePage</item>
+        <item name="colorSurfaceContainerLow">@color/surfaceCard</item>
+        <item name="colorSurfaceContainer">@color/surfaceCard</item>
+        <item name="colorSurfaceContainerHigh">@color/surfaceCardVariant</item>
+        <item name="colorSurfaceContainerHighest">@color/surfaceCardVariant</item>
+        <item name="colorOutline">@color/surfaceStroke</item>
+        <item name="colorOutlineVariant">@color/dividerColor</item>
+        <item name="colorControlNormal">@color/textColorPrimary</item>
+        <item name="android:windowBackground">@color/windowBackground</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:textColorPrimary">@color/textColorPrimary</item>
+        <item name="android:textColorSecondary">@color/textColorSecondary</item>
+        <item name="chipStyle">@style/Widget.Realm.Chip</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Realm.Dialog</item>
+    </style>
+</resources>

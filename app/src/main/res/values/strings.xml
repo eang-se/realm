@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">之境</string>
+    <string name="main_title">之境</string>
+    <string name="main_subtitle">渐入佳境。</string>
+    <string name="yitu_title">一图</string>
+    <string name="yanyin_title">言音</string>
+    <string name="yiyou_title">弋游</string>
+    <string name="hanqi_title">函启</string>
+    <string name="fenfan_title">纷繁</string>
+    <string name="tools_title">工具</string>
+    <string name="about_title">详情</string>
+    <string name="browser_title">浏览</string>
+</resources>
