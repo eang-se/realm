@@ -448,7 +448,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="网易云音乐"
+                                android:text="Patatap 声光乐器"
                                 android:textColor="@color/textColorPrimary"
                                 android:textSize="15sp"
                                 android:textStyle="bold" />
@@ -457,7 +457,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="在线发现歌单与曲库"
+                                android:text="免登录触屏即兴电子节拍与视觉动效"
                                 android:textColor="@color/textColorSecondary"
                                 android:textSize="12sp" />
                         </LinearLayout>

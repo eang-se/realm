@@ -26,6 +26,10 @@ object PreferencesManager {
     private const val KEY_BEST_2048 = "best_2048_score"
     private const val KEY_APP_LOCK_PIN = "app_lock_pin"
     private const val KEY_LEGAL_ACCEPTED_VERSION = "legal_accepted_version"
+    private const val KEY_AUTO_CHECK_UPDATE = "auto_check_update"
+    private const val KEY_SKIPPED_UPDATE_VERSION = "skipped_update_version"
+    private const val KEY_CACHED_LEGAL_JSON = "cached_legal_json"
+    private const val KEY_LAST_YITU_CATEGORY = "last_yitu_category"
 
     const val THEME_LIGHT = 0
     const val THEME_DARK = 1
@@ -69,10 +73,17 @@ object PreferencesManager {
     }
 
     fun getLastYituSource(context: Context): String =
-        prefs(context).getString(KEY_LAST_YITU_SOURCE, "alcy_moe") ?: "alcy_moe"
+        prefs(context).getString(KEY_LAST_YITU_SOURCE, "birdpaper") ?: "birdpaper"
 
     fun setLastYituSource(context: Context, sourceId: String) {
         prefs(context).edit().putString(KEY_LAST_YITU_SOURCE, sourceId).apply()
+    }
+
+    fun getLastYituCategory(context: Context): String =
+        prefs(context).getString(KEY_LAST_YITU_CATEGORY, "all") ?: "all"
+
+    fun setLastYituCategory(context: Context, categoryKey: String) {
+        prefs(context).edit().putString(KEY_LAST_YITU_CATEGORY, categoryKey).apply()
     }
 
     fun getLastR10Tag(context: Context): String =
@@ -370,5 +381,28 @@ object PreferencesManager {
 
     fun setLegalAccepted(context: Context, version: Int) {
         prefs(context).edit().putInt(KEY_LEGAL_ACCEPTED_VERSION, version).apply()
+    }
+
+    fun getCachedLegalJson(context: Context): String? =
+        prefs(context).getString(KEY_CACHED_LEGAL_JSON, null)
+
+    fun saveCachedLegalJson(context: Context, json: String) {
+        prefs(context).edit().putString(KEY_CACHED_LEGAL_JSON, json).apply()
+    }
+
+    // --- Auto Update ---
+
+    fun isAutoUpdateEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_CHECK_UPDATE, true)
+
+    fun setAutoUpdateEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_CHECK_UPDATE, enabled).apply()
+    }
+
+    fun getSkippedUpdateVersion(context: Context): Int =
+        prefs(context).getInt(KEY_SKIPPED_UPDATE_VERSION, 0)
+
+    fun setSkippedUpdateVersion(context: Context, versionCode: Int) {
+        prefs(context).edit().putInt(KEY_SKIPPED_UPDATE_VERSION, versionCode).apply()
     }
 }

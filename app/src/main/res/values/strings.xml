@@ -11,4 +11,14 @@
     <string name="tools_title">工具</string>
     <string name="about_title">详情</string>
     <string name="browser_title">浏览</string>
+
+    <string name="title_yitu">一图</string>
+    <string name="title_yiyou">弋游</string>
+    <string name="title_yanyin">言音</string>
+    <string name="title_tools">工具箱</string>
+    <string name="title_fenfan">纷繁</string>
+    <string name="title_hanqi">函启</string>
+    <string name="cd_toggle_theme">切换深浅主题</string>
+    <string name="cd_about">详情与设置</string>
+    <string name="cd_refresh">刷新一言</string>
 </resources>

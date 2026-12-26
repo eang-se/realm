@@ -96,7 +96,7 @@ class ToolsAndBrowserTest {
         )
         server.enqueue(
             MockResponse().setBody(
-                """{"enabled":true,"ageMainUrl":"https://www.agedm.io/","announcement":"节点正常"}"""
+                """{"enabled":true,"ageMainUrl":"https://www.age.tv","announcement":"节点正常"}"""
             )
         )
         server.start()
@@ -110,7 +110,7 @@ class ToolsAndBrowserTest {
             val fenfanRepo = FenfanRepository(noticeEndpoint = server.url("/notice.json").toString())
             val notice = fenfanRepo.fetchNotice()
             assertTrue(notice.enabled)
-            assertEquals("https://www.agedm.io/", notice.ageMainUrl)
+            assertEquals("https://www.age.tv", notice.ageMainUrl)
             assertEquals("节点正常", notice.announcement)
         } finally {
             server.shutdown()

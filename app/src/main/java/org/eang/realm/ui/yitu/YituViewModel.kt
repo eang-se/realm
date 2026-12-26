@@ -11,13 +11,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.eang.realm.core.storage.PreferencesManager
 import org.eang.realm.data.model.ImageSource
+import org.eang.realm.data.model.SourceChannel
 import org.eang.realm.data.model.YituImage
 import org.eang.realm.data.repository.YituRepository
 
 data class YituFeedUiState(
     val sources: List<ImageSource> = emptyList(),
     val selectedSource: ImageSource,
-    val selectedR10Tag: String = "所有分类",
+    val visibleChannels: List<SourceChannel> = emptyList(),
+    val selectedChannel: SourceChannel,
     val r18Unlocked: Boolean = false,
     val items: List<YituImage> = emptyList(),
     val favoriteUrls: Set<String> = emptySet(),
@@ -37,16 +39,19 @@ class YituViewModel(application: Application) : AndroidViewModel(application) {
     init {
         val ctx = application.applicationContext
         val r18 = PreferencesManager.isR18Unlocked(ctx)
-        val visibleSources = repository.getSources(r18)
-        val savedId = PreferencesManager.getLastYituSource(ctx)
-        val initialSource = visibleSources.firstOrNull { it.id == savedId } ?: visibleSources.first()
-        val savedTag = PreferencesManager.getLastR10Tag(ctx)
+        val allSources = repository.getSources()
+        val savedSourceId = PreferencesManager.getLastYituSource(ctx)
+        val initialSource = allSources.firstOrNull { it.id == savedSourceId } ?: allSources.first()
+        val visibleChs = repository.getVisibleChannels(initialSource, r18)
+        val savedChKey = PreferencesManager.getLastYituCategory(ctx)
+        val initialCh = visibleChs.firstOrNull { it.key == savedChKey } ?: visibleChs.first()
 
         _uiState = MutableStateFlow(
             YituFeedUiState(
-                sources = visibleSources,
+                sources = allSources,
                 selectedSource = initialSource,
-                selectedR10Tag = savedTag,
+                visibleChannels = visibleChs,
+                selectedChannel = initialCh,
                 r18Unlocked = r18,
                 favoriteUrls = PreferencesManager.getYituFavorites(ctx).map { it.imageUrl }.toSet()
             )
@@ -56,34 +61,51 @@ class YituViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectSource(source: ImageSource) {
-        PreferencesManager.setLastYituSource(getApplication(), source.id)
-        _uiState.update { it.copy(selectedSource = source, items = emptyList(), errorMessage = null) }
+        val ctx = getApplication<Application>()
+        PreferencesManager.setLastYituSource(ctx, source.id)
+        val visibleChs = repository.getVisibleChannels(source, _uiState.value.r18Unlocked)
+        val firstCh = visibleChs.first()
+        PreferencesManager.setLastYituCategory(ctx, firstCh.key)
+        _uiState.update {
+            it.copy(
+                selectedSource = source,
+                visibleChannels = visibleChs,
+                selectedChannel = firstCh,
+                items = emptyList(),
+                errorMessage = null
+            )
+        }
         refresh()
     }
 
-    fun selectR10Tag(tag: String) {
-        PreferencesManager.setLastR10Tag(getApplication(), tag)
-        _uiState.update { it.copy(selectedR10Tag = tag, items = emptyList(), errorMessage = null) }
-        if (_uiState.value.selectedSource.id == "r10086") {
-            refresh()
+    fun selectChannel(channel: SourceChannel) {
+        val ctx = getApplication<Application>()
+        PreferencesManager.setLastYituCategory(ctx, channel.key)
+        _uiState.update {
+            it.copy(selectedChannel = channel, items = emptyList(), errorMessage = null)
         }
+        refresh()
     }
 
     fun setR18Unlocked(unlocked: Boolean) {
         val ctx = getApplication<Application>()
         PreferencesManager.setR18Unlocked(ctx, unlocked)
-        val newSources = repository.getSources(unlocked)
-        val current = _uiState.value.selectedSource
-        val fallback = if (!unlocked && current.isR18) newSources.first() else current
+        val cur = _uiState.value
+        val newChs = repository.getVisibleChannels(cur.selectedSource, unlocked)
+        val newSelectedCh = if (!unlocked && cur.selectedChannel.isR18) {
+            newChs.first()
+        } else {
+            cur.selectedChannel
+        }
         _uiState.update {
             it.copy(
                 r18Unlocked = unlocked,
-                sources = newSources,
-                selectedSource = fallback
+                visibleChannels = newChs,
+                selectedChannel = newSelectedCh
             )
         }
-        if (fallback != current) {
-            PreferencesManager.setLastYituSource(ctx, fallback.id)
+        if (newSelectedCh != cur.selectedChannel) {
+            PreferencesManager.setLastYituCategory(ctx, newSelectedCh.key)
             refresh()
         }
     }
@@ -94,20 +116,16 @@ class YituViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(isRefreshing = true, isLoadingMore = false, errorMessage = null) }
         loadJob = viewModelScope.launch {
             runCatching {
-                repository.fetchBatch(state.selectedSource.id, state.selectedR10Tag, count = 8)
+                repository.fetchBatch(state.selectedSource.id, state.selectedChannel.key, count = 8)
             }.onSuccess { batch ->
                 _uiState.update { cur ->
-                    cur.copy(
-                        items = batch,
-                        isRefreshing = false,
-                        errorMessage = null
-                    )
+                    cur.copy(items = batch, isRefreshing = false, errorMessage = null)
                 }
             }.onFailure { err ->
                 val hint = if (state.selectedSource.needsProxy) {
                     "该图源位于海外，需代理访问（${err.message ?: "连接失败"}）"
                 } else {
-                    err.message ?: "加载失败"
+                    err.message ?: "加载失败，请切换图源或重试"
                 }
                 _uiState.update { cur ->
                     cur.copy(isRefreshing = false, errorMessage = hint)
@@ -123,7 +141,7 @@ class YituViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(isLoadingMore = true, errorMessage = null) }
         loadJob = viewModelScope.launch {
             runCatching {
-                repository.fetchBatch(state.selectedSource.id, state.selectedR10Tag, count = 6)
+                repository.fetchBatch(state.selectedSource.id, state.selectedChannel.key, count = 6)
             }.onSuccess { more ->
                 _uiState.update { cur ->
                     val existingUrls = cur.items.map { it.imageUrl }.toSet()

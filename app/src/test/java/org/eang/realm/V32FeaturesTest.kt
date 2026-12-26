@@ -1,8 +1,11 @@
 package org.eang.realm
 
 import org.eang.realm.core.download.RealmDownloadManager
+import org.eang.realm.data.legal.LegalRepository
 import org.eang.realm.data.legal.RealmLegalDocs
-import org.eang.realm.data.repository.YituRepository
+import org.eang.realm.data.repository.FenfanRepository
+import org.eang.realm.data.repository.HanqiRepository
+import org.eang.realm.data.repository.YiyouRepository
 import org.eang.realm.ui.tools.ExpressionEvaluator
 import org.eang.realm.ui.tools.TextCodecEngine
 import org.eang.realm.ui.yiyou.MinesweeperEngine
@@ -27,8 +30,8 @@ class V32FeaturesTest {
 
     @Test
     fun textCodecAndDateAndRadix_workAccurately() {
-        val b64 = TextCodecEngine.base64Encode("之境3.2")
-        assertEquals("之境3.2", TextCodecEngine.base64Decode(b64).getOrThrow())
+        val b64 = TextCodecEngine.base64Encode("之境3.3")
+        assertEquals("之境3.3", TextCodecEngine.base64Decode(b64).getOrThrow())
 
         val radix = TextCodecEngine.convertRadix("255", 10).getOrThrow()
         assertEquals("11111111", radix[2])
@@ -51,23 +54,58 @@ class V32FeaturesTest {
     }
 
     @Test
-    fun yituSources_proxyFlagsAndLegalConstraints() {
-        val repo = YituRepository()
-        assertTrue(repo.findSource("yandere_safe").needsProxy)
-        assertTrue(repo.findSource("konachan_safe").needsProxy)
-        assertFalse(repo.findSource("lolicon_sfw").needsProxy)
-        assertFalse(repo.findSource("alcy_moe").needsProxy)
+    fun ageAnimeParser_extractsHomeDetailAndPlayerIframe() {
+        val repo = FenfanRepository()
+        val homeHtml = """
+            <div class="video_item">
+              <div class="video_item--image"><img data-original="https://img.example.com/c1.jpg" /><span class="video_item--info">第12集</span></div>
+              <div class="video_item-title"><a href="http://www.agedm.io/detail/20260159">轻松熊</a></div>
+            </div>
+            <div class="tab-pane" id="week-1-pane"><ul><li><a href="/detail/20260307">来自远方</a><div class="title_sub">00:00 第12集</div></li></ul></div>
+        """.trimIndent()
+        val home = repo.parseHomeHtml(homeHtml, "https://www.age.tv")
+        assertEquals(1, home.recentAnime.size)
+        assertEquals("20260159", home.recentAnime.first().id)
+        assertEquals("轻松熊", home.recentAnime.first().title)
+        assertEquals(1, home.weeklySchedule[1]?.size)
 
-        val safebooru = repo.parseSafebooruBatch(
-            """[{"id":123,"directory":"4000","image":"abc.jpg","width":800,"height":1200}]""",
-            repo.findSource("safebooru")
+        val detailHtml = """
+            <h2 class="video_detail_title">轻松熊</h2>
+            <div class="video_detail_desc">治愈番剧<br/>第二行</div>
+            <button data-bs-target="#playlist-source-xigua">VIP 西瓜</button>
+            <div id="playlist-source-xigua"><ul><li><a href="/play/20260159/1/1" class="video_detail_spisode_link">第01集</a></li></ul></div>
+        """.trimIndent()
+        val detail = repo.parseDetailHtml("20260159", detailHtml)
+        assertEquals("轻松熊", detail.title)
+        assertEquals(1, detail.playLines.size)
+        assertEquals("/play/20260159/1/1", detail.playLines.first().episodes.first().playPath)
+
+        val iframe = repo.parsePlayerIframeUrl("""<iframe src="https://player.example.com/?url=abc&amp;v=1"></iframe>""")
+        assertEquals("https://player.example.com/?url=abc&v=1", iframe)
+    }
+
+    @Test
+    fun legalSyncAndCleanCatalogConstraints_holdStrictly() {
+        // Real-time legal JSON parsing
+        val parsed = LegalRepository.parseJson(
+            """{"version":202612263,"effectiveDate":"2026年12月26日","summaryForDialog":"摘要","githubUrl":"https://github.com/eang-se","sections":[{"id":"g","shortTitle":"总则","title":"总则","body":"正文"}]}""",
+            isRemoteSynced = true
         )
-        assertEquals("https://safebooru.org/images/4000/abc.jpg", safebooru.first().imageUrl)
+        assertEquals(202612263, parsed.version)
+        assertTrue(parsed.isRemoteSynced)
+        assertEquals(1, parsed.sections.size)
 
-        // Verify legal rules requested by user
+        // Legal rules
         assertFalse(RealmLegalDocs.summaryForDialog.contains("R18"))
         assertTrue(RealmLegalDocs.summaryForDialog.contains("BkI.OL"))
         assertTrue(RealmLegalDocs.sections.none { it.body.contains("海纳云") })
         assertEquals("safe_file.apk", RealmDownloadManager.sanitizeFileName("safe/file.apk"))
+
+        // B Games direct engine launch & zero login-gated games/tools
+        val pvz = YiyouRepository.games.first { it.id == "cubk_pvz" }
+        assertTrue(pvz.url.contains("/games/games/pvz/"))
+        assertTrue(pvz.url.contains("game=../../r2/pvz/"))
+        assertTrue(YiyouRepository.games.none { it.url.contains("cg.163.com") || it.url.contains("4399.com") })
+        assertTrue(HanqiRepository.builtInTools.none { it.url.contains("kuaiduizuoye") || it.url.contains("wanxiang") })
     }
 }

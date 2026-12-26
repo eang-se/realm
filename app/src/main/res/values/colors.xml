@@ -1,58 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Porcelain Mist Light Palette -->
-    <color name="windowBackground">#FFF2F6FB</color>
-    <color name="surfacePage">#FFF2F6FB</color>
+    <!-- 玉岫宣白 · Editorial Neo-Oriental Light Palette -->
+    <color name="windowBackground">#FFF6F3EC</color>
+    <color name="surfacePage">#FFF6F3EC</color>
     <color name="surfaceCard">#FFFFFFFF</color>
-    <color name="surfaceCardVariant">#FFEAF1FA</color>
-    <color name="surfaceStroke">#FFDCE6F2</color>
-    <color name="bottomBarBackground">#FFFFFFFF</color>
-    <color name="imagePlaceholder">#FFE5EEF7</color>
+    <color name="surfaceCardVariant">#FFEFEAE0</color>
+    <color name="surfaceStroke">#FFE5DFD2</color>
+    <color name="bottomBarBackground">#FFFBF9F5</color>
+    <color name="imagePlaceholder">#FFEAE4D8</color>
 
-    <color name="textColorPrimary">#FF152033</color>
-    <color name="textColorSecondary">#FF5E6F88</color>
-    <color name="dividerColor">#FFE2EAF3</color>
+    <color name="textColorPrimary">#FF181B1E</color>
+    <color name="textColorSecondary">#FF62676D</color>
+    <color name="dividerColor">#FFE7E1D5</color>
 
-    <!-- Refined Cerulean Brand (Zero M3 Purple Leak) -->
-    <color name="brandPrimary">#FF2F6BFF</color>
+    <!-- 深黛青 Deep Mineral Indigo-Teal Brand -->
+    <color name="brandPrimary">#FF1B5E7A</color>
     <color name="brandOnPrimary">#FFFFFFFF</color>
-    <color name="brandPrimaryContainer">#FFE6EEFF</color>
-    <color name="brandOnPrimaryContainer">#FF1B45B8</color>
-    <color name="brandSecondary">#FF5A6CF0</color>
-    <color name="brandSecondaryContainer">#FFE8EEFA</color>
-    <color name="brandOnSecondaryContainer">#FF243B6B</color>
+    <color name="brandPrimaryContainer">#FFDFEEF4</color>
+    <color name="brandOnPrimaryContainer">#FF0E3A4D</color>
+    <color name="brandSecondary">#FFC85A32</color>
+    <color name="brandSecondaryContainer">#FFFCEBE4</color>
+    <color name="brandOnSecondaryContainer">#FF7A2D12</color>
 
-    <!-- Atmospheric Hero Gradient -->
-    <color name="heroGradStart">#FFDCEBFF</color>
-    <color name="heroGradMid">#FFEBF3FC</color>
-    <color name="heroGradEnd">#FFF2F6FB</color>
+    <!-- Atmospheric Alabaster Wash -->
+    <color name="heroGradStart">#FFE6EFEF</color>
+    <color name="heroGradMid">#FFF2EFE7</color>
+    <color name="heroGradEnd">#FFF6F3EC</color>
 
-    <!-- Pillar Signature Accents -->
-    <color name="accentYitu">#FF2F6BFF</color>
-    <color name="accentYituBg">#FFE8F0FF</color>
-    <color name="accentFenfan">#FFDF4B82</color>
-    <color name="accentFenfanBg">#FFFCEBF2</color>
-    <color name="accentYanyin">#FF6E56CF</color>
-    <color name="accentYanyinBg">#FFF0ECFF</color>
-    <color name="accentYiyou">#FFE0643A</color>
-    <color name="accentYiyouBg">#FFFEEFE9</color>
-    <color name="accentHanqi">#FF12947E</color>
-    <color name="accentHanqiBg">#FFE4F7F3</color>
-    <color name="accentTools">#FF475F7B</color>
-    <color name="accentToolsBg">#FFECF1F7</color>
+    <!-- Editorial Seal & Flagship Washes -->
+    <color name="sealBg">#FF1B5E7A</color>
+    <color name="sealText">#FFFAF7F0</color>
+    <color name="flagshipYituStart">#FFE7F2F6</color>
+    <color name="flagshipYituEnd">#FFFFFFFF</color>
+    <color name="flagshipYiyouStart">#FFFCEEE7</color>
+    <color name="flagshipYiyouEnd">#FFFFFFFF</color>
+    <color name="updateDot">#FFD64045</color>
+
+    <!-- Pillar Signature Mineral Pigments -->
+    <color name="accentYitu">#FF1B5E7A</color>
+    <color name="accentYituBg">#FFE2EFF4</color>
+    <color name="accentYiyou">#FFC85A32</color>
+    <color name="accentYiyouBg">#FFFCEAE3</color>
+    <color name="accentGallery">#FF2A7A5F</color>
+    <color name="accentGalleryBg">#FFE2F3EC</color>
+    <color name="accentYanyin">#FF6A4E9B</color>
+    <color name="accentYanyinBg">#FFEEE9F7</color>
+    <color name="accentTools">#FF3D6678</color>
+    <color name="accentToolsBg">#FFE6EFF2</color>
+    <color name="accentFenfan">#FFB84A66</color>
+    <color name="accentFenfanBg">#FFF9E8ED</color>
+    <color name="accentHanqi">#FF46785A</color>
+    <color name="accentHanqiBg">#FFE6F2EA</color>
 
     <!-- Semantic -->
-    <color name="dangerColor">#FFD64045</color>
-    <color name="dangerContainer">#FFFDECEC</color>
-    <color name="successColor">#FF1F9D68</color>
-    <color name="footerPrimary">#FF4B6B9B</color>
-    <color name="footerCopyright">#FF7C8FA8</color>
+    <color name="dangerColor">#FFC93B40</color>
+    <color name="dangerContainer">#FFFBE9EA</color>
+    <color name="successColor">#FF248A62</color>
+    <color name="footerPrimary">#FF3C6475</color>
+    <color name="footerCopyright">#FF80858A</color>
 
     <!-- Legacy aliases kept for compatibility -->
-    <color name="colorPrimary">#FFF2F6FB</color>
-    <color name="colorAccent">#FF2F6BFF</color>
+    <color name="colorPrimary">#FFF6F3EC</color>
+    <color name="colorAccent">#FF1B5E7A</color>
     <color name="cardBackground">#FFFFFFFF</color>
-    <color name="cardText">#FF152033</color>
-    <color name="sectionTitle">#FF152033</color>
+    <color name="cardText">#FF181B1E</color>
+    <color name="sectionTitle">#FF181B1E</color>
     <color name="drawerBackground">#FFFFFFFF</color>
 </resources>

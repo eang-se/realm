@@ -22,7 +22,7 @@ class YiyouActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityYiyouBinding
     private var selectedCategory = GameCategory.ALL
-    private lateinit var adapter: GamesAdapter
+    private lateinit var adapter: GameAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,7 +61,7 @@ class YiyouActivity : AppCompatActivity() {
     }
 
     private fun setupGrid() {
-        adapter = GamesAdapter { game -> openGame(game) }
+        adapter = GameAdapter { item -> openGame(item) }
         binding.rvGames.layoutManager = GridLayoutManager(this, 2)
         binding.rvGames.adapter = adapter
     }
@@ -75,24 +75,35 @@ class YiyouActivity : AppCompatActivity() {
         adapter.submit(list)
     }
 
-    private fun openGame(game: GameItem) {
-        when (game.nativeRoute) {
-            YiyouRepository.ROUTE_GOMOKU -> startActivity(Intent(this, GomokuActivity::class.java))
-            YiyouRepository.ROUTE_2048 -> startActivity(Intent(this, Game2048Activity::class.java))
-            YiyouRepository.ROUTE_MINESWEEPER -> startActivity(Intent(this, MinesweeperActivity::class.java))
-            YiyouRepository.ROUTE_SNAKE -> startActivity(Intent(this, SnakeActivity::class.java))
-            else -> ImmersiveGameActivity.open(this, game.url, game.title, game.preferLandscape)
+    private fun openGame(item: GameItem) {
+        when (item.nativeRoute) {
+            YiyouRepository.ROUTE_GOMOKU ->
+                startActivity(Intent(this, GomokuActivity::class.java))
+            YiyouRepository.ROUTE_2048 ->
+                startActivity(Intent(this, Game2048Activity::class.java))
+            YiyouRepository.ROUTE_MINESWEEPER ->
+                startActivity(Intent(this, MinesweeperActivity::class.java))
+            YiyouRepository.ROUTE_SNAKE ->
+                startActivity(Intent(this, SnakeActivity::class.java))
+            else -> ImmersiveGameActivity.open(
+                context = this,
+                url = item.url,
+                title = item.title,
+                preferLandscape = item.preferLandscape,
+                fallbackUrl = item.fallbackUrl,
+                showGamepad = item.needsGamepad
+            )
         }
     }
 
-    private class GamesAdapter(
+    private class GameAdapter(
         private val onClick: (GameItem) -> Unit
-    ) : RecyclerView.Adapter<GamesAdapter.Holder>() {
+    ) : RecyclerView.Adapter<GameAdapter.Holder>() {
 
         private var items: List<GameItem> = emptyList()
 
-        fun submit(newItems: List<GameItem>) {
-            items = newItems
+        fun submit(list: List<GameItem>) {
+            items = list
             notifyDataSetChanged()
         }
 
@@ -105,19 +116,18 @@ class YiyouActivity : AppCompatActivity() {
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val item = items[position]
             val ctx = holder.itemView.context
-            holder.tvBadge.text = item.badge.ifBlank { item.category.displayName }
-            holder.tvBadge.setTextColor(
-                ContextCompat.getColor(
-                    ctx,
-                    when (item.category) {
-                        GameCategory.NATIVE -> R.color.accentYiyou
-                        GameCategory.CUBK -> R.color.accentYanyin
-                        else -> R.color.brandPrimary
-                    }
-                )
-            )
             holder.tvTitle.text = item.title
             holder.tvSubtitle.text = item.subtitle
+            holder.tvBadge.text = item.badge.ifBlank { item.category.displayName }
+
+            val (bgRes, fgRes) = when (item.category) {
+                GameCategory.NATIVE -> R.color.accentYiyouBg to R.color.accentYiyou
+                GameCategory.CUBK -> R.color.accentYituBg to R.color.accentYitu
+                GameCategory.CASUAL -> R.color.accentGalleryBg to R.color.accentGallery
+                else -> R.color.accentYanyinBg to R.color.accentYanyin
+            }
+            holder.tvBadge.backgroundTintList = ContextCompat.getColorStateList(ctx, bgRes)
+            holder.tvBadge.setTextColor(ContextCompat.getColor(ctx, fgRes))
             holder.itemView.setOnClickListener { onClick(item) }
         }
 

@@ -66,7 +66,6 @@ class ToolsActivity : AppCompatActivity() {
         const val TAB_COLOR_BASE = 4
         const val TAB_DATE = 5
         const val TAB_POMODORO = 6
-        const val TAB_GALLERY = 7
         private const val EXTRA_TAB = "extra_tab"
 
         fun open(context: Context, initialTab: Int = TAB_UNIT) {
@@ -97,9 +96,6 @@ class ToolsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (binding.tabLayout.selectedTabPosition == TAB_GALLERY) {
-            loadLocalGallery()
-        }
     }
 
     override fun onDestroy() {
@@ -110,7 +106,7 @@ class ToolsActivity : AppCompatActivity() {
     private fun setupTabs(initialTab: Int) {
         val tabs = listOf(
             "单位换算", "随机决策", "科学计算", "编码文本",
-            "进制色值", "日期倒数", "番茄专注", "本地图库"
+            "进制色值", "日期倒数", "番茄专注"
         )
         tabs.forEach { title ->
             binding.tabLayout.addTab(binding.tabLayout.newTab().setText(title))
@@ -128,7 +124,7 @@ class ToolsActivity : AppCompatActivity() {
     private fun showTab(index: Int) {
         binding.panelUnit.visibility = if (index == TAB_UNIT) View.VISIBLE else View.GONE
         binding.panelRandom.visibility = if (index == TAB_RANDOM) View.VISIBLE else View.GONE
-        binding.panelGallery.visibility = if (index == TAB_GALLERY) View.VISIBLE else View.GONE
+        binding.panelGallery.visibility = View.GONE
         binding.panelExtra.visibility = if (index in TAB_CALC..TAB_POMODORO) View.VISIBLE else View.GONE
 
         when (index) {
@@ -137,7 +133,6 @@ class ToolsActivity : AppCompatActivity() {
             TAB_COLOR_BASE -> renderColorAndBaseTool()
             TAB_DATE -> renderDateCalcTool()
             TAB_POMODORO -> renderPomodoroTool()
-            TAB_GALLERY -> loadLocalGallery()
         }
     }
 

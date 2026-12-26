@@ -53,6 +53,18 @@ class AboutActivity : AppCompatActivity() {
 
     private fun setupRows() {
         binding.rowCheckUpdate.setOnClickListener { checkUpdate() }
+        binding.rowCheckUpdate.setOnLongClickListener {
+            val enabled = !PreferencesManager.isAutoUpdateEnabled(this)
+            PreferencesManager.setAutoUpdateEnabled(this, enabled)
+            Toast.makeText(
+                this,
+                if (enabled) "已开启启动自动检查更新" else "已关闭启动自动检查更新",
+                Toast.LENGTH_SHORT
+            ).show()
+            refreshAutoUpdateHint()
+            true
+        }
+        refreshAutoUpdateHint()
 
         binding.rowThemeMode.setOnClickListener {
             val modes = arrayOf("浅色模式", "深色模式", "跟随系统")
@@ -103,12 +115,12 @@ class AboutActivity : AppCompatActivity() {
                 .setTitle("版本参数")
                 .setMessage(
                     "主程序：${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）\n" +
-                        "一图瀑布画廊：3.2\n" +
-                        "言音聚合：3.2\n" +
-                        "弋游大厅：3.2\n" +
-                        "函启导航：3.2\n" +
-                        "纷繁视窗：3.2\n" +
-                        "原生下载与缓存引擎：3.2\n" +
+                        "一图多元瀑布流：3.3\n" +
+                        "弋游与 B Games 直启引擎：3.3\n" +
+                        "纷繁 AGE 原生追番：3.3\n" +
+                        "本地图库 · 言音 · 函启：3.3\n" +
+                        "原生下载与缓存管理：3.3\n" +
+                        "实时云端协议同步：3.3\n" +
                         "当前系统：Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
                         "最低支持：Android 6.0 (API 23)"
                 )
@@ -203,6 +215,11 @@ class AboutActivity : AppCompatActivity() {
             }
             .setNegativeButton("取消", null)
             .show()
+    }
+
+    private fun refreshAutoUpdateHint() {
+        val auto = PreferencesManager.isAutoUpdateEnabled(this)
+        binding.tvUpdateStatus.text = if (auto) "自动检查 · 开启" else "仅手动检查"
     }
 
     private fun refreshThemeValue() {

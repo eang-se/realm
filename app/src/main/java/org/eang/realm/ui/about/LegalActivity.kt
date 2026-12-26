@@ -6,13 +6,17 @@ import android.view.MenuItem
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
+import kotlinx.coroutines.launch
 import org.eang.realm.R
 import org.eang.realm.core.ui.SystemBarsHelper
-import org.eang.realm.data.legal.RealmLegalDocs
+import org.eang.realm.data.legal.LegalDocumentBundle
+import org.eang.realm.data.legal.LegalRepository
 import org.eang.realm.databinding.ActivityLegalBinding
 import org.eang.realm.ui.browser.BrowserActivity
 
@@ -20,6 +24,7 @@ class LegalActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityLegalBinding
     private val sectionViews = mutableMapOf<String, View>()
+    private var currentBundle: LegalDocumentBundle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,10 +38,34 @@ class LegalActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
-        renderSections()
+        // Render cached/bundled immediately, then sync live from project.eang.fun/realm/legal.json
+        renderBundle(LegalRepository.getLocalOrCached(this))
+        syncFromServer(showToast = false)
     }
 
-    private fun renderSections() {
+    private fun syncFromServer(showToast: Boolean) {
+        binding.toolbar.subtitle = "正在实时同步云端协议…"
+        lifecycleScope.launch {
+            val live = LegalRepository.fetchLive(this@LegalActivity)
+            renderBundle(live)
+            if (showToast) {
+                Toast.makeText(
+                    this@LegalActivity,
+                    if (live.isRemoteSynced) "已同步云端最新协议" else "网络不可用，显示本地缓存版本",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private fun renderBundle(bundle: LegalDocumentBundle) {
+        currentBundle = bundle
+        binding.toolbar.subtitle = if (bundle.isRemoteSynced) {
+            "云端实时同步 · ${bundle.effectiveDate}"
+        } else {
+            "离线缓存版本 · ${bundle.effectiveDate}"
+        }
+
         val chipGroup = binding.sectionChipGroup
         val container = binding.sectionsContainer
         chipGroup.removeAllViews()
@@ -45,7 +74,7 @@ class LegalActivity : AppCompatActivity() {
 
         val dp = resources.displayMetrics.density
 
-        RealmLegalDocs.sections.forEachIndexed { idx, section ->
+        bundle.sections.forEachIndexed { idx, section ->
             val card = MaterialCardView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -103,14 +132,22 @@ class LegalActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_legal, menu)
+        menu.add(0, 701, 0, "刷新云端协议").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == R.id.action_open_online) {
-            BrowserActivity.open(this, RealmLegalDocs.ONLINE_LEGAL_URL, "在线用户协议")
-            return true
+        return when (item.itemId) {
+            R.id.action_open_online -> {
+                val url = currentBundle?.onlineUrl ?: LegalRepository.bundledFallback().onlineUrl
+                BrowserActivity.open(this, url, "在线用户协议")
+                true
+            }
+            701 -> {
+                syncFromServer(showToast = true)
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
         }
-        return super.onOptionsItemSelected(item)
     }
 }

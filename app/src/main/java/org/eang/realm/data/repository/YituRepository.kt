@@ -1,12 +1,16 @@
 package org.eang.realm.data.repository
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.eang.realm.core.network.NetworkClient
 import org.eang.realm.data.model.ImageSource
 import org.eang.realm.data.model.SourceCategory
+import org.eang.realm.data.model.SourceChannel
 import org.eang.realm.data.model.YituImage
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,435 +20,756 @@ import java.util.UUID
 import kotlin.random.Random
 
 class YituRepository(
-    private val client: OkHttpClient = NetworkClient.httpClient,
-    private val noRedirectClient: OkHttpClient = NetworkClient.noRedirectClient
+    private val client: OkHttpClient = NetworkClient.httpClient
 ) {
 
-    val sources: List<ImageSource> = listOf(
-        // 高质量推荐与二次元（国内直连）
-        ImageSource("lolicon_sfw", "Pixiv 精选", "Pixiv 高清全年龄（国内镜像）", SourceCategory.ANIME),
-        ImageSource("alcy_moe", "Alcy 综合", "二次元综合高质图", SourceCategory.ANIME),
-        ImageSource("alcy_pc", "Alcy 横屏壁纸", "高清横屏动漫壁纸", SourceCategory.ANIME),
-        ImageSource("alcy_mp", "Alcy 竖屏手机", "高清竖屏手机壁纸", SourceCategory.ANIME),
-        ImageSource("alcy_ys", "Alcy 原神", "原神高质量插画专题", SourceCategory.TOPIC),
-        ImageSource("alcy_bd", "Alcy 萌图", "二次元萌系角色插画", SourceCategory.ANIME),
-        ImageSource("loli_acg", "LoliAPI 横屏", "二次元横屏精选", SourceCategory.ANIME),
-        ImageSource("loli_pe", "LoliAPI 竖屏", "二次元竖屏精选", SourceCategory.ANIME),
-        ImageSource("mwm_ycy", "次元 API 综合", "二次元随机壁纸", SourceCategory.ANIME),
-        ImageSource("mwm_pc", "次元横屏", "高清桌面动漫壁纸", SourceCategory.ANIME),
-        ImageSource("mwm_mp", "次元竖屏", "高清手机动漫壁纸", SourceCategory.ANIME),
-        ImageSource("mwm_moez", "次元萌图", "萌系二次元插画", SourceCategory.ANIME),
-        ImageSource("paugram", "保罗壁纸", "高清精选动漫壁纸", SourceCategory.ANIME),
-        ImageSource("dmoe", "樱花动漫", "经典二次元图库", SourceCategory.ANIME),
-        ImageSource("btstu", "搏天动漫", "高清动漫横屏", SourceCategory.ANIME),
-        ImageSource("xjh", "岁月小筑", "ACG 随机插画", SourceCategory.ANIME),
-        // 风景与摄影
-        ImageSource("bing", "Bing 每日", "必应官方近 8 天高清壁纸", SourceCategory.SCENERY),
-        ImageSource("alcy_fj", "Alcy 风景", "二次元唯美风景", SourceCategory.SCENERY),
-        ImageSource("loli_bg", "LoliAPI 场景", "二次元场景背景图", SourceCategory.SCENERY),
-        ImageSource("mwm_fj", "次元风景", "动漫场景风景壁纸", SourceCategory.SCENERY),
-        ImageSource("picsum", "Picsum 摄影", "海外高清实景摄影", SourceCategory.SCENERY, needsProxy = true),
-        // 专题与海外高质量图站
-        ImageSource("paulzzh", "東方 Project", "东方系列精选专题", SourceCategory.TOPIC),
-        ImageSource("r10086", "樱道分类", "多作品标签图库", SourceCategory.TOPIC, supportsSubTags = true),
-        ImageSource("yandere_safe", "Yande.re 精选", "高清原图画站（全年龄）", SourceCategory.ANIME, needsProxy = true),
-        ImageSource("konachan_safe", "Konachan 高清", "高清桌面壁纸画站", SourceCategory.ANIME, needsProxy = true),
-        ImageSource("safebooru", "Safebooru 插画", "海外全年龄二次元图站", SourceCategory.ANIME, needsProxy = true),
-        // 限制级分区（默认隐藏）
-        ImageSource("lolicon_r18", "Pixiv R18", "Pixiv 限制级（国内镜像）", SourceCategory.R18, isR18 = true),
-        ImageSource("lolicon_mix", "Pixiv 混合", "Pixiv 全年龄与限制级混排", SourceCategory.R18, isR18 = true),
-        ImageSource("yandere_q", "Yande.re 轻限制", "Questionable 分级高清图", SourceCategory.R18, isR18 = true, needsProxy = true),
-        ImageSource("yandere_r18", "Yande.re R18", "Explicit 分级高清原图", SourceCategory.R18, isR18 = true, needsProxy = true)
+    /**
+     * Each distinct upstream provider occupies exactly ONE source entry.
+     * Sub-categories / channels are selected via the dedicated Category key.
+     */
+    val allSources: List<ImageSource> = listOf(
+        ImageSource(
+            id = "birdpaper",
+            name = "小鸟超清壁纸",
+            subtitle = "国内高速 CDN · 4K 风景/动漫/人像/萌宠/游戏全品类",
+            category = SourceCategory.MIXED,
+            channels = listOf(
+                SourceChannel("36", "4K 专区"),
+                SourceChannel("9", "风景大片"),
+                SourceChannel("26", "动漫卡通"),
+                SourceChannel("6", "人像写真"),
+                SourceChannel("14", "萌宠动物"),
+                SourceChannel("5", "游戏壁纸"),
+                SourceChannel("12", "汽车天下"),
+                SourceChannel("7", "影视剧照"),
+                SourceChannel("15", "小清新")
+            )
+        ),
+        ImageSource(
+            id = "alcy",
+            name = "Alcy 插画",
+            subtitle = "国内极速 WebP · 精选二次元、原神、风景与横竖屏",
+            category = SourceCategory.ANIME,
+            channels = listOf(
+                SourceChannel("ycy", "二次元综合"),
+                SourceChannel("pc", "横屏桌面"),
+                SourceChannel("mp", "竖屏手机"),
+                SourceChannel("moez", "萌系角色"),
+                SourceChannel("ys", "原神专题"),
+                SourceChannel("fj", "自然风景"),
+                SourceChannel("ai", "AI 幻想")
+            )
+        ),
+        ImageSource(
+            id = "bing",
+            name = "必应每日超清",
+            subtitle = "Bing 官方全球实景地理、人文与自然摄影 UHD",
+            category = SourceCategory.PHOTO,
+            channels = listOf(
+                SourceChannel("0", "近期精选"),
+                SourceChannel("7", "往期归档")
+            )
+        ),
+        ImageSource(
+            id = "wallhaven",
+            name = "Wallhaven 4K",
+            subtitle = "全球高质量 4K 壁纸库 · 综合/二次元/摄影人像",
+            category = SourceCategory.MIXED,
+            hasR18Channels = true,
+            channels = listOf(
+                SourceChannel("top_all", "精选榜单"),
+                SourceChannel("general", "实景与科幻"),
+                SourceChannel("anime", "二次元壁纸"),
+                SourceChannel("people", "摄影人像"),
+                SourceChannel("random", "随机漫游"),
+                SourceChannel("sketchy", "制限向 · Sketchy", isR18 = true)
+            )
+        ),
+        ImageSource(
+            id = "artic",
+            name = "芝加哥艺术馆",
+            subtitle = "世界名画与博物馆超清典藏 · 油画/浮世绘/雕塑建筑",
+            category = SourceCategory.ART,
+            channels = listOf(
+                SourceChannel("painting", "名画典藏"),
+                SourceChannel("ukiyo-e", "浮世绘"),
+                SourceChannel("landscape", "古典风景"),
+                SourceChannel("sculpture", "雕塑建筑"),
+                SourceChannel("random", "随机馆藏")
+            )
+        ),
+        ImageSource(
+            id = "nasa",
+            name = "NASA 宇宙影像",
+            subtitle = "哈勃与韦伯望远镜深空星云、行星与空间站摄影",
+            category = SourceCategory.ART,
+            channels = listOf(
+                SourceChannel("nebula", "星云深空"),
+                SourceChannel("galaxy", "星系观测"),
+                SourceChannel("earth from space", "轨道看地球"),
+                SourceChannel("mars surface", "火星与月球"),
+                SourceChannel("aurora space", "极光与宇宙")
+            )
+        ),
+        ImageSource(
+            id = "picsum",
+            name = "Unsplash 摄影",
+            subtitle = "精选真实人文、建筑与胶片质感摄影作品",
+            category = SourceCategory.PHOTO,
+            channels = listOf(
+                SourceChannel("mix", "综合精选"),
+                SourceChannel("portrait", "竖屏构图"),
+                SourceChannel("landscape", "宽幅横屏")
+            )
+        ),
+        ImageSource(
+            id = "loliapi",
+            name = "LoliAPI",
+            subtitle = "轻量高速 WebP · 二次元壁纸与背景原画",
+            category = SourceCategory.ANIME,
+            channels = listOf(
+                SourceChannel("pc", "横屏桌面"),
+                SourceChannel("pe", "竖屏手机"),
+                SourceChannel("bg", "场景原画")
+            )
+        ),
+        ImageSource(
+            id = "btstu",
+            name = "搏天 4K 壁纸",
+            subtitle = "国内直连 3840×2160 风景、动漫与竖屏写真",
+            category = SourceCategory.MIXED,
+            channels = listOf(
+                SourceChannel("fengjing", "4K 风景"),
+                SourceChannel("dongman", "动漫壁纸"),
+                SourceChannel("meizi", "人像写真"),
+                SourceChannel("suiji", "随机探索")
+            )
+        ),
+        ImageSource(
+            id = "nekosia",
+            name = "Nekosia 插画",
+            subtitle = "海外高质量二次元精选 · 支持画师信息与多主题",
+            category = SourceCategory.ANIME,
+            channels = listOf(
+                SourceChannel("catgirl", "猫娘插画"),
+                SourceChannel("cute", "萌系日常"),
+                SourceChannel("uniform", "校园制服"),
+                SourceChannel("vtuber", "虚拟主播"),
+                SourceChannel("random", "随机主题")
+            )
+        ),
+        ImageSource(
+            id = "lolicon",
+            name = "Pixiv 精选",
+            subtitle = "Pixiv 高分插画精选 · 支持全年龄与 R18 频道",
+            category = SourceCategory.ANIME,
+            needsProxy = true,
+            hasR18Channels = true,
+            channels = listOf(
+                SourceChannel("sfw", "全年龄精选"),
+                SourceChannel("sfw_scenery", "幻想风景"),
+                SourceChannel("sfw_white", "白发角色"),
+                SourceChannel("r18", "限制级 · R18", isR18 = true),
+                SourceChannel("r18_mix", "限制级 · 混合", isR18 = true)
+            )
+        ),
+        ImageSource(
+            id = "yandere",
+            name = "Yande.re 画集",
+            subtitle = "海外高精插画与画集原图 · 含限制级频道",
+            category = SourceCategory.ANIME,
+            needsProxy = true,
+            hasR18Channels = true,
+            channels = listOf(
+                SourceChannel("safe", "全年龄画集"),
+                SourceChannel("highres", "高分原画"),
+                SourceChannel("questionable", "限制级 · 轻度", isR18 = true),
+                SourceChannel("explicit", "限制级 · R18", isR18 = true)
+            )
+        )
     )
 
-    val r10086Tags: List<String> = listOf(
-        "所有分类",
-        "动漫综合1",
-        "原神",
-        "明日方舟1",
-        "鬼灭之刃",
-        "从零开始的异世界生活",
-        "某科学的超电磁炮",
-        "Fate",
-        "缘之空",
-        "P站系列4",
-        "CG系列1"
-    )
+    fun getSources(): List<ImageSource> = allSources
 
-    fun getSources(includeR18: Boolean): List<ImageSource> {
-        return if (includeR18) sources else sources.filterNot { it.isR18 }
+    fun getVisibleChannels(source: ImageSource, includeR18: Boolean): List<SourceChannel> {
+        return source.channels.filter { includeR18 || !it.isR18 }
     }
 
-    fun findSource(sourceId: String): ImageSource {
-        return sources.firstOrNull { it.id == sourceId } ?: sources.first()
-    }
+    fun findSource(id: String): ImageSource =
+        allSources.firstOrNull { it.id == id } ?: allSources.first()
 
     suspend fun fetchBatch(
         sourceId: String,
-        subTag: String = "所有分类",
+        channelKey: String,
         count: Int = 8
     ): List<YituImage> {
         val source = findSource(sourceId)
+        val ch = source.channels.firstOrNull { it.key == channelKey } ?: source.channels.first()
+
         return when (source.id) {
-            "lolicon_sfw" -> {
-                val body = NetworkClient.getString(
-                    "https://api.lolicon.app/setu/v2?r18=0&num=$count&size=regular&proxy=i.pixiv.nl",
-                    client
-                )
-                parseLoliconBatch(body, source, isR18 = false)
-            }
-
-            "lolicon_r18" -> {
-                val body = NetworkClient.getString(
-                    "https://api.lolicon.app/setu/v2?r18=1&num=$count&size=regular&proxy=i.pixiv.nl",
-                    client
-                )
-                parseLoliconBatch(body, source, isR18 = true)
-            }
-
-            "lolicon_mix" -> {
-                val body = NetworkClient.getString(
-                    "https://api.lolicon.app/setu/v2?r18=2&num=$count&size=regular&proxy=i.pixiv.nl",
-                    client
-                )
-                parseLoliconBatch(body, source, isR18 = true)
-            }
-
-            "bing" -> {
-                val body = NetworkClient.getString(
-                    "https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN",
-                    client
-                )
-                parseBingBatch(body, source)
-            }
-
-            "yandere_safe" -> {
-                val page = Random.nextInt(1, 80)
-                val body = NetworkClient.getString(
-                    "https://yande.re/post.json?limit=$count&tags=rating:safe&page=$page",
-                    client
-                )
-                parseBooruBatch(body, source, isR18 = false)
-            }
-
-            "yandere_q" -> {
-                val page = Random.nextInt(1, 60)
-                val body = NetworkClient.getString(
-                    "https://yande.re/post.json?limit=$count&tags=rating:questionable&page=$page",
-                    client
-                )
-                parseBooruBatch(body, source, isR18 = true)
-            }
-
-            "yandere_r18" -> {
-                val page = Random.nextInt(1, 60)
-                val body = NetworkClient.getString(
-                    "https://yande.re/post.json?limit=$count&tags=rating:explicit&page=$page",
-                    client
-                )
-                parseBooruBatch(body, source, isR18 = true)
-            }
-
-            "konachan_safe" -> {
-                val page = Random.nextInt(1, 80)
-                val body = NetworkClient.getString(
-                    "https://konachan.net/post.json?limit=$count&tags=rating:safe&page=$page",
-                    client
-                )
-                parseBooruBatch(body, source, isR18 = false)
-            }
-
-            "safebooru" -> {
-                val pid = Random.nextInt(1, 100)
-                val body = NetworkClient.getString(
-                    "https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=$count&pid=$pid",
-                    client
-                )
-                parseSafebooruBatch(body, source)
-            }
-
-            else -> coroutineScope {
-                val batchSize = count.coerceIn(4, 6)
-                val results = (0 until batchSize).map { idx ->
-                    async {
-                        runCatching { fetchSingle(source, subTag, idx) }.getOrNull()
-                    }
-                }.awaitAll().filterNotNull().distinctBy { it.imageUrl }
-                if (results.isEmpty()) throw IOException("未能加载图片，请检查网络或切换图源")
-                results
-            }
+            "birdpaper" -> fetchBirdPaperBatch(source, ch, count)
+            "alcy" -> fetchAlcyBatch(source, ch, count)
+            "bing" -> fetchBingBatch(source, ch)
+            "wallhaven" -> fetchWallhavenBatch(source, ch, count)
+            "artic" -> fetchArticBatch(source, ch, count)
+            "nasa" -> fetchNasaBatch(source, ch, count)
+            "picsum" -> fetchPicsumBatch(source, ch, count)
+            "loliapi" -> fetchLoliApiBatch(source, ch, count)
+            "btstu" -> fetchBtstuBatch(source, ch, count)
+            "nekosia" -> fetchNekosiaBatch(source, ch, count)
+            "lolicon" -> fetchLoliconBatch(source, ch, count)
+            "yandere" -> fetchYandereBatch(source, ch, count)
+            else -> fetchBirdPaperBatch(source, ch, count)
         }
     }
 
-    suspend fun fetchNext(sourceId: String, subTag: String = "所有分类"): YituImage {
-        return fetchBatch(sourceId, subTag, count = 1).first()
+    private suspend fun fetchBirdPaperBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> {
+        val page = Random.nextInt(1, 26)
+        val url = "http://wp.birdpaper.com.cn/intf/GetListByCategory?cids=${ch.key}&pageno=$page&count=$count"
+        val body = NetworkClient.getString(url, client)
+        return parseBirdPaperBatch(body, source, ch)
     }
 
-    private suspend fun fetchSingle(source: ImageSource, subTag: String, salt: Int): YituImage {
-        val uid = UUID.randomUUID().toString().take(12)
-        val nonce = "${System.currentTimeMillis()}_${salt}_${Random.nextInt(10000)}"
-        return when (source.id) {
-            "alcy_moe" -> directImage(source, uid, "https://t.alcy.cc/moe?t=$nonce")
-            "alcy_pc" -> directImage(source, uid, "https://t.alcy.cc/pc?t=$nonce")
-            "alcy_mp" -> directImage(source, uid, "https://t.alcy.cc/mp?t=$nonce")
-            "alcy_ys" -> directImage(source, uid, "https://t.alcy.cc/ys?t=$nonce")
-            "alcy_bd" -> directImage(source, uid, "https://t.alcy.cc/bd?t=$nonce")
-            "alcy_fj" -> directImage(source, uid, "https://t.alcy.cc/fj?t=$nonce")
-            "loli_acg" -> directImage(source, uid, "https://www.loliapi.com/acg/?t=$nonce")
-            "loli_pe" -> directImage(source, uid, "https://www.loliapi.com/acg/pe/?t=$nonce")
-            "loli_bg" -> directImage(source, uid, "https://www.loliapi.com/bg/?t=$nonce")
-            "mwm_ycy" -> directImage(source, uid, "https://t.mwm.moe/ycy/?t=$nonce")
-            "mwm_pc" -> directImage(source, uid, "https://t.mwm.moe/pc/?t=$nonce")
-            "mwm_mp" -> directImage(source, uid, "https://t.mwm.moe/mp/?t=$nonce")
-            "mwm_moez" -> directImage(source, uid, "https://t.mwm.moe/moez/?t=$nonce")
-            "mwm_fj" -> directImage(source, uid, "https://t.mwm.moe/fj/?t=$nonce")
-            "paugram" -> directImage(source, uid, "https://api.paugram.com/wallpaper/?t=$nonce")
-            "paulzzh" -> directImage(source, uid, "https://img.paulzzh.com/touhou/random?t=$nonce")
-            "picsum" -> directImage(source, uid, "https://picsum.photos/1200/900?random=$nonce")
-
-            "dmoe" -> {
-                val body = NetworkClient.getString("https://www.dmoe.cc/random.php/?return=json&t=$nonce", client)
-                parseDmoeJson(body, source, uid)
-            }
-
-            "btstu" -> {
-                val body = NetworkClient.getString("https://api.btstu.cn/sjbz/api.php?lx=dongman&format=json&t=$nonce", client)
-                parseBtstuJson(body, source, uid)
-            }
-
-            "xjh" -> {
-                val body = NetworkClient.getString("http://img.xjh.me/random_img.php?return=json&t=$nonce", client)
-                parseXjhJson(body, source, uid)
-            }
-
-            "r10086" -> {
-                val tag = subTag.ifBlank { "所有分类" }
-                val enc = URLEncoder.encode(tag, "UTF-8")
-                val apiUrl =
-                    "https://api.r10086.com/%E6%A8%B1%E9%81%93%E9%9A%8F%E6%9C%BA%E5%9B%BE%E7%89%87api%E6%8E%A5%E5%8F%A3.php?%E5%9B%BE%E7%89%87%E7%B3%BB%E5%88%97=$enc&%E5%8F%82%E6%95%B0=json"
-                val body = NetworkClient.getString(apiUrl, client)
-                parseR10086Json(body, source, uid, tag)
-            }
-
-            else -> directImage(source, uid, "https://t.alcy.cc/moe?t=$nonce")
+    internal fun parseBirdPaperBatch(
+        body: String,
+        source: ImageSource,
+        ch: SourceChannel
+    ): List<YituImage> {
+        val root = JSONObject(body)
+        val data = root.optJSONObject("data") ?: throw IOException("壁纸数据为空")
+        val arr = data.optJSONArray("list") ?: throw IOException("壁纸列表为空")
+        val out = mutableListOf<YituImage>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val rawUrl = item.optString("url").trim().replace("http://", "https://")
+            if (rawUrl.isBlank()) continue
+            val id = item.optString("id").ifBlank { UUID.randomUUID().toString().take(8) }
+            val tag = item.optString("tag").trim().replace("_category_", "").take(24)
+            out += YituImage(
+                id = "bp_$id",
+                sourceId = source.id,
+                sourceName = "${source.name} · ${ch.label}",
+                imageUrl = rawUrl,
+                previewUrl = rawUrl,
+                title = tag.ifBlank { ch.label },
+                width = 1920,
+                height = 1080,
+                resolution = "HD"
+            )
         }
+        if (out.isEmpty()) throw IOException("该分类暂无壁纸")
+        return out.shuffled()
     }
 
-    private suspend fun directImage(source: ImageSource, uid: String, url: String): YituImage {
-        val resolved = NetworkClient.resolveRedirectUrl(url, noRedirectClient)
-        return YituImage(
-            id = uid,
-            sourceId = source.id,
-            sourceName = source.name,
-            imageUrl = resolved,
-            title = source.name,
-            isR18 = source.isR18
-        )
+    private suspend fun fetchAlcyBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> = coroutineScope {
+        val jobs = (0 until count.coerceAtMost(8)).map {
+            async(Dispatchers.IO) {
+                runCatching {
+                    val raw = NetworkClient.getString(
+                        "https://t.alcy.cc/${ch.key}?json&t=${System.nanoTime()}",
+                        client
+                    ).trim()
+                    val imgUrl = extractUrlFromTextOrJson(raw)
+                    if (imgUrl.startsWith("http")) {
+                        val id = UUID.randomUUID().toString().take(8)
+                        YituImage(
+                            id = "alcy_$id",
+                            sourceId = source.id,
+                            sourceName = "${source.name} · ${ch.label}",
+                            imageUrl = imgUrl,
+                            previewUrl = imgUrl,
+                            title = ch.label,
+                            width = if (ch.key == "mp") 900 else 1600,
+                            height = if (ch.key == "mp") 1500 else 1000
+                        )
+                    } else null
+                }.getOrNull()
+            }
+        }
+        val list = jobs.awaitAll().filterNotNull().distinctBy { it.imageUrl }
+        if (list.isEmpty()) throw IOException("Alcy 暂未返回图片")
+        list
     }
 
-    internal fun parseDmoeJson(body: String, source: ImageSource, uid: String): YituImage {
-        val obj = JSONObject(body)
-        val url = obj.optString("imgurl").trim()
-        if (url.isBlank()) throw IOException("未获取到图片链接")
-        val w = obj.optString("width").toIntOrNull() ?: 0
-        val h = obj.optString("height").toIntOrNull() ?: 0
-        val res = if (w > 0 && h > 0) "${w}×${h}" else ""
-        return YituImage(
-            id = uid, sourceId = source.id, sourceName = source.name,
-            imageUrl = url, title = source.name, resolution = res, width = w, height = h
-        )
-    }
-
-    internal fun parseBtstuJson(body: String, source: ImageSource, uid: String): YituImage {
-        val obj = JSONObject(body)
-        val url = obj.optString("imgurl").trim()
-        if (url.isBlank()) throw IOException("未获取到图片链接")
-        val w = obj.optString("width").toIntOrNull() ?: 0
-        val h = obj.optString("height").toIntOrNull() ?: 0
-        val res = if (w > 0 && h > 0) "${w}×${h}" else ""
-        return YituImage(
-            id = uid, sourceId = source.id, sourceName = source.name,
-            imageUrl = url, title = source.name, resolution = res, width = w, height = h
-        )
-    }
-
-    internal fun parseXjhJson(body: String, source: ImageSource, uid: String): YituImage {
-        val obj = JSONObject(body)
-        val raw = obj.optString("img").trim()
-        if (raw.isBlank()) throw IOException("未获取到图片链接")
-        val url = if (raw.startsWith("//")) "https:$raw" else raw
-        return YituImage(
-            id = uid, sourceId = source.id, sourceName = source.name,
-            imageUrl = url, title = source.name
-        )
-    }
-
-    internal fun parseBingJson(body: String, source: ImageSource, uid: String): YituImage {
-        return parseBingBatch(body, source).first().copy(id = uid, cacheKey = "yitu_$uid")
+    private suspend fun fetchBingBatch(source: ImageSource, ch: SourceChannel): List<YituImage> {
+        val idx = ch.key.toIntOrNull() ?: 0
+        val url = "https://cn.bing.com/HPImageArchive.aspx?format=js&idx=$idx&n=8&mkt=zh-CN"
+        val body = NetworkClient.getString(url, client)
+        return parseBingBatch(body, source)
     }
 
     internal fun parseBingBatch(body: String, source: ImageSource): List<YituImage> {
-        val images = JSONObject(body).optJSONArray("images")
-            ?: throw IOException("Bing 接口返回异常")
-        if (images.length() == 0) throw IOException("Bing 暂无壁纸")
-        return buildList {
-            for (i in 0 until images.length()) {
-                val item = images.getJSONObject(i)
-                val path = item.optString("url")
-                if (path.isBlank()) continue
-                val fullUrl = if (path.startsWith("http")) path else "https://cn.bing.com$path"
-                val title = item.optString("title").ifBlank { "Bing 每日壁纸" }
-                val copyright = item.optString("copyright")
-                val date = item.optString("enddate")
-                val uid = UUID.randomUUID().toString().take(12)
-                add(
-                    YituImage(
-                        id = uid,
-                        sourceId = source.id,
-                        sourceName = if (date.length == 8) "Bing ${date.substring(0, 4)}-${date.substring(4, 6)}-${date.substring(6, 8)}" else source.name,
-                        imageUrl = fullUrl,
-                        title = title,
-                        author = copyright,
-                        resolution = "1920×1080",
-                        width = 1920,
-                        height = 1080
-                    )
-                )
+        val arr = JSONObject(body).optJSONArray("images") ?: throw IOException("必应数据为空")
+        val list = mutableListOf<YituImage>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val urlBase = item.optString("urlbase")
+            val rel = item.optString("url")
+            val fullUrl = when {
+                urlBase.isNotBlank() -> "https://cn.bing.com${urlBase}_UHD.jpg"
+                rel.isNotBlank() -> "https://cn.bing.com$rel"
+                else -> ""
             }
+            val thumbUrl = if (urlBase.isNotBlank()) "https://cn.bing.com${urlBase}_800x480.jpg" else fullUrl
+            if (fullUrl.isBlank()) continue
+            val title = item.optString("title").ifBlank { item.optString("copyright").substringBefore("(").trim() }
+            val copy = item.optString("copyright")
+            val date = item.optString("startdate")
+            list += YituImage(
+                id = "bing_${date}_$i",
+                sourceId = source.id,
+                sourceName = source.name,
+                imageUrl = fullUrl,
+                previewUrl = thumbUrl,
+                title = title.ifBlank { "必应每日壁纸" },
+                author = copy,
+                width = 1920,
+                height = 1080,
+                resolution = "4K UHD"
+            )
         }
+        if (list.isEmpty()) throw IOException("必应返回空列表")
+        return list
     }
 
-    internal fun parseR10086Json(body: String, source: ImageSource, uid: String, tag: String): YituImage {
-        val obj = JSONObject(body)
-        val url = obj.optString("url").trim()
-        if (url.isBlank()) throw IOException("樱道图库未返回图片")
-        return YituImage(
-            id = uid, sourceId = source.id, sourceName = "樱道 · $tag",
-            imageUrl = url, title = tag, tags = listOf(tag)
-        )
-    }
-
-    internal fun parseLoliconJson(body: String, source: ImageSource, uid: String, isR18: Boolean): YituImage {
-        return parseLoliconBatch(body, source, isR18).first().copy(id = uid, cacheKey = "yitu_$uid")
-    }
-
-    internal fun parseLoliconBatch(body: String, source: ImageSource, isR18: Boolean): List<YituImage> {
-        val arr = JSONObject(body).optJSONArray("data")
-        if (arr == null || arr.length() == 0) throw IOException("Pixiv 图源返回为空")
-        return buildList {
-            for (k in 0 until arr.length()) {
-                val item = arr.getJSONObject(k)
-                val urls = item.optJSONObject("urls")
-                val url = urls?.optString("regular")?.ifBlank { urls.optString("original") } ?: ""
-                if (url.isBlank()) continue
-                val w = item.optInt("width", 0)
-                val h = item.optInt("height", 0)
-                val pid = item.optLong("pid", 0L)
-                val tagsArr = item.optJSONArray("tags")
-                val tags = buildList {
-                    if (tagsArr != null) {
-                        for (i in 0 until minOf(tagsArr.length(), 6)) {
-                            val t = tagsArr.optString(i)
-                            if (t.isNotBlank()) add(t)
-                        }
-                    }
-                }
-                val author = item.optString("author").let { a ->
-                    if (pid > 0) "$a · PID $pid" else a
-                }
-                val uid = UUID.randomUUID().toString().take(12)
-                add(
-                    YituImage(
-                        id = uid,
-                        sourceId = source.id,
-                        sourceName = source.name,
-                        imageUrl = url,
-                        title = item.optString("title").ifBlank { source.name },
-                        author = author,
-                        resolution = if (w > 0 && h > 0) "${w}×${h}" else "",
-                        width = w,
-                        height = h,
-                        tags = tags,
-                        isR18 = isR18 || item.optBoolean("r18", false)
-                    )
-                )
-            }
+    private suspend fun fetchWallhavenBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> {
+        val page = Random.nextInt(1, 12)
+        val url = when (ch.key) {
+            "general" -> "https://wallhaven.cc/api/v1/search?categories=100&purity=100&sorting=toplist&page=$page"
+            "anime" -> "https://wallhaven.cc/api/v1/search?categories=010&purity=100&sorting=toplist&page=$page"
+            "people" -> "https://wallhaven.cc/api/v1/search?categories=001&purity=100&sorting=toplist&page=$page"
+            "random" -> "https://wallhaven.cc/api/v1/search?categories=111&purity=100&sorting=random&seed=${Random.nextInt(100000, 999999)}"
+            "sketchy" -> "https://wallhaven.cc/api/v1/search?categories=111&purity=010&sorting=random&seed=${Random.nextInt(100000, 999999)}"
+            else -> "https://wallhaven.cc/api/v1/search?categories=111&purity=100&sorting=toplist&page=$page"
         }
+        val body = NetworkClient.getString(url, client)
+        return parseWallhavenBatch(body, source, ch, count)
     }
 
-    internal fun parseBooruJson(
+    internal fun parseWallhavenBatch(
         body: String,
         source: ImageSource,
-        uid: String,
-        isR18: Boolean,
-        randomIndex: Int? = null
-    ): YituImage {
-        val list = parseBooruBatch(body, source, isR18)
-        val idx = (randomIndex ?: 0).coerceIn(0, list.lastIndex)
-        return list[idx].copy(id = uid, cacheKey = "yitu_$uid")
+        ch: SourceChannel,
+        limit: Int = 10
+    ): List<YituImage> {
+        val arr = JSONObject(body).optJSONArray("data") ?: throw IOException("Wallhaven 数据为空")
+        val list = mutableListOf<YituImage>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val path = item.optString("path").trim()
+            val thumb = item.optJSONObject("thumbs")?.optString("large").orEmpty().ifBlank { path }
+            if (path.isBlank()) continue
+            val w = item.optInt("dimension_x", 0)
+            val h = item.optInt("dimension_y", 0)
+            val res = item.optString("resolution").ifBlank { if (w > 0 && h > 0) "${w}×${h}" else "" }
+            val id = item.optString("id").ifBlank { UUID.randomUUID().toString().take(8) }
+            list += YituImage(
+                id = "wh_$id",
+                sourceId = source.id,
+                sourceName = "${source.name} · ${ch.label}",
+                imageUrl = path,
+                previewUrl = thumb,
+                title = "Wallhaven #$id",
+                resolution = res,
+                width = w,
+                height = h,
+                isR18 = ch.isR18
+            )
+        }
+        if (list.isEmpty()) throw IOException("Wallhaven 返回为空")
+        return list.shuffled().take(limit)
     }
 
-    internal fun parseBooruBatch(body: String, source: ImageSource, isR18: Boolean): List<YituImage> {
-        val arr = JSONArray(body)
-        if (arr.length() == 0) throw IOException("图库返回为空")
-        return buildList {
-            for (i in 0 until arr.length()) {
-                val post = arr.getJSONObject(i)
-                val url = post.optString("jpeg_url")
-                    .ifBlank { post.optString("sample_url") }
-                    .ifBlank { post.optString("file_url") }
-                if (url.isBlank()) continue
-                val w = post.optInt("width", 0)
-                val h = post.optInt("height", 0)
-                val id = post.optLong("id", 0L)
-                val tags = post.optString("tags").split(' ').filter { it.isNotBlank() }.take(5)
-                val uid = UUID.randomUUID().toString().take(12)
-                add(
-                    YituImage(
-                        id = uid,
-                        sourceId = source.id,
-                        sourceName = source.name,
-                        imageUrl = url,
-                        title = if (id > 0) "#$id" else source.name,
-                        author = post.optString("author"),
-                        resolution = if (w > 0 && h > 0) "${w}×${h}" else "",
-                        width = w,
-                        height = h,
-                        tags = tags,
-                        isR18 = isR18
-                    )
-                )
-            }
+    private suspend fun fetchArticBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> {
+        val page = Random.nextInt(1, 30)
+        val url = if (ch.key == "random") {
+            "https://api.artic.edu/api/v1/artworks?page=$page&limit=${count + 4}&fields=id,title,artist_title,image_id,date_display"
+        } else {
+            val q = URLEncoder.encode(ch.key, "UTF-8")
+            "https://api.artic.edu/api/v1/artworks/search?q=$q&page=${Random.nextInt(1, 10)}&limit=${count + 4}&fields=id,title,artist_title,image_id,date_display"
         }
+        val body = NetworkClient.getString(url, client)
+        return parseArticBatch(body, source, ch, count)
     }
 
-    internal fun parseSafebooruBatch(body: String, source: ImageSource): List<YituImage> {
+    internal fun parseArticBatch(
+        body: String,
+        source: ImageSource,
+        ch: SourceChannel,
+        limit: Int = 8
+    ): List<YituImage> {
+        val arr = JSONObject(body).optJSONArray("data") ?: throw IOException("艺术馆数据为空")
+        val list = mutableListOf<YituImage>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val imageId = item.optString("image_id").trim()
+            if (imageId.isBlank() || imageId == "null") continue
+            val id = item.optInt("id", i).toString()
+            val title = item.optString("title").ifBlank { "馆藏名作" }
+            val artist = item.optString("artist_title").takeIf { it != "null" }.orEmpty()
+            val preview = "https://www.artic.edu/iiif/2/$imageId/full/600,/0/default.jpg"
+            val full = "https://www.artic.edu/iiif/2/$imageId/full/1686,/0/default.jpg"
+            list += YituImage(
+                id = "artic_$id",
+                sourceId = source.id,
+                sourceName = "${source.name} · ${ch.label}",
+                imageUrl = full,
+                previewUrl = preview,
+                title = title,
+                author = artist,
+                width = 800,
+                height = 1000,
+                resolution = "博物馆典藏"
+            )
+        }
+        if (list.isEmpty()) throw IOException("暂无可加载艺术作品")
+        return list.shuffled().take(limit)
+    }
+
+    private suspend fun fetchNasaBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> {
+        val q = URLEncoder.encode(ch.key, "UTF-8")
+        val page = Random.nextInt(1, 8)
+        val url = "https://images-api.nasa.gov/search?q=$q&media_type=image&page=$page&page_size=${count + 4}"
+        val body = NetworkClient.getString(url, client)
+        return parseNasaBatch(body, source, ch, count)
+    }
+
+    internal fun parseNasaBatch(
+        body: String,
+        source: ImageSource,
+        ch: SourceChannel,
+        limit: Int = 8
+    ): List<YituImage> {
+        val items = JSONObject(body).optJSONObject("collection")?.optJSONArray("items")
+            ?: throw IOException("NASA 数据为空")
+        val list = mutableListOf<YituImage>()
+        for (i in 0 until items.length()) {
+            val obj = items.optJSONObject(i) ?: continue
+            val links = obj.optJSONArray("links") ?: continue
+            var thumb = ""
+            for (j in 0 until links.length()) {
+                val l = links.optJSONObject(j)
+                if (l?.optString("render") == "image") {
+                    thumb = l.optString("href").trim()
+                    break
+                }
+            }
+            if (thumb.isBlank()) continue
+            val meta = obj.optJSONArray("data")?.optJSONObject(0)
+            val nasaId = meta?.optString("nasa_id").orEmpty().ifBlank { UUID.randomUUID().toString().take(8) }
+            val title = meta?.optString("title").orEmpty().ifBlank { ch.label }
+            val full = thumb.replace("~thumb.jpg", "~medium.jpg")
+            list += YituImage(
+                id = "nasa_$nasaId",
+                sourceId = source.id,
+                sourceName = "${source.name} · ${ch.label}",
+                imageUrl = full,
+                previewUrl = thumb,
+                title = title,
+                author = "NASA",
+                width = 1600,
+                height = 1100,
+                resolution = "深空实拍"
+            )
+        }
+        if (list.isEmpty()) throw IOException("NASA 暂未返回影像")
+        return list.shuffled().take(limit)
+    }
+
+    private suspend fun fetchPicsumBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> {
+        val page = Random.nextInt(1, 35)
+        val body = NetworkClient.getString("https://picsum.photos/v2/list?page=$page&limit=${count + 4}", client)
         val arr = JSONArray(body)
-        if (arr.length() == 0) throw IOException("Safebooru 返回为空")
-        return buildList {
-            for (i in 0 until arr.length()) {
-                val post = arr.getJSONObject(i)
-                val dir = post.optString("directory")
-                val image = post.optString("image")
-                if (dir.isBlank() || image.isBlank()) continue
-                val url = "https://safebooru.org/images/$dir/$image"
-                val w = post.optInt("width", 0)
-                val h = post.optInt("height", 0)
-                val id = post.optLong("id", 0L)
-                val uid = UUID.randomUUID().toString().take(12)
-                add(
-                    YituImage(
-                        id = uid,
-                        sourceId = source.id,
-                        sourceName = source.name,
-                        imageUrl = url,
-                        title = if (id > 0) "Safebooru #$id" else source.name,
-                        resolution = if (w > 0 && h > 0) "${w}×${h}" else "",
-                        width = w,
-                        height = h
-                    )
-                )
+        val list = mutableListOf<YituImage>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val id = obj.optString("id").trim()
+            if (id.isBlank()) continue
+            val author = obj.optString("author").ifBlank { "Unsplash" }
+            val rawW = obj.optInt("width", 1600)
+            val rawH = obj.optInt("height", 1200)
+            val (pw, ph) = when (ch.key) {
+                "portrait" -> 720 to 1080
+                "landscape" -> 1080 to 720
+                else -> if (rawH > rawW) 720 to 1000 else 960 to 680
+            }
+            val preview = "https://picsum.photos/id/$id/$pw/$ph"
+            val full = obj.optString("download_url").ifBlank { "https://picsum.photos/id/$id/1920/1280" }
+            list += YituImage(
+                id = "picsum_$id",
+                sourceId = source.id,
+                sourceName = "${source.name} · ${ch.label}",
+                imageUrl = full,
+                previewUrl = preview,
+                title = "摄影 · $author",
+                author = author,
+                width = pw,
+                height = ph,
+                resolution = "${rawW}×${rawH}"
+            )
+        }
+        if (list.isEmpty()) throw IOException("摄影列表为空")
+        return list.shuffled().take(count)
+    }
+
+    private suspend fun fetchLoliApiBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> = coroutineScope {
+        val path = when (ch.key) {
+            "pe" -> "https://www.loliapi.com/acg/pe/?type=url"
+            "bg" -> "https://www.loliapi.com/bg/?type=url"
+            else -> "https://www.loliapi.com/acg/pc/?type=url"
+        }
+        val jobs = (0 until count.coerceAtMost(6)).map {
+            async(Dispatchers.IO) {
+                runCatching {
+                    val imgUrl = NetworkClient.getString("$path&t=${System.nanoTime()}", client).trim()
+                    if (imgUrl.startsWith("http")) {
+                        YituImage(
+                            id = "loli_${UUID.randomUUID().toString().take(8)}",
+                            sourceId = source.id,
+                            sourceName = "${source.name} · ${ch.label}",
+                            imageUrl = imgUrl,
+                            previewUrl = imgUrl,
+                            title = ch.label,
+                            width = if (ch.key == "pe") 900 else 1600,
+                            height = if (ch.key == "pe") 1500 else 1000
+                        )
+                    } else null
+                }.getOrNull()
             }
         }
+        val list = jobs.awaitAll().filterNotNull().distinctBy { it.imageUrl }
+        if (list.isEmpty()) throw IOException("LoliAPI 未返回图片")
+        list
+    }
+
+    private suspend fun fetchBtstuBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> = coroutineScope {
+        val jobs = (0 until count.coerceAtMost(6)).map {
+            async(Dispatchers.IO) {
+                runCatching {
+                    val raw = NetworkClient.getString(
+                        "https://api.btstu.cn/sjbz/api.php?lx=${ch.key}&format=json&t=${System.nanoTime()}",
+                        client
+                    )
+                    val obj = JSONObject(raw)
+                    val imgUrl = obj.optString("imgurl").trim().replace("\\/", "/")
+                    val w = obj.optString("width").toIntOrNull() ?: 1920
+                    val h = obj.optString("height").toIntOrNull() ?: 1080
+                    if (imgUrl.startsWith("http")) {
+                        YituImage(
+                            id = "bt_${UUID.randomUUID().toString().take(8)}",
+                            sourceId = source.id,
+                            sourceName = "${source.name} · ${ch.label}",
+                            imageUrl = imgUrl,
+                            previewUrl = imgUrl,
+                            title = ch.label,
+                            width = w,
+                            height = h,
+                            resolution = if (w > 0 && h > 0) "${w}×${h}" else ""
+                        )
+                    } else null
+                }.getOrNull()
+            }
+        }
+        val list = jobs.awaitAll().filterNotNull().distinctBy { it.imageUrl }
+        if (list.isEmpty()) throw IOException("搏天壁纸未返回图片")
+        list
+    }
+
+    private suspend fun fetchNekosiaBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> {
+        val body = NetworkClient.getString(
+            "https://api.nekosia.cat/api/v1/images/${ch.key}?count=${count.coerceIn(4, 10)}",
+            client
+        )
+        return parseNekosiaBatch(body, source, ch)
+    }
+
+    internal fun parseNekosiaBatch(
+        body: String,
+        source: ImageSource,
+        ch: SourceChannel
+    ): List<YituImage> {
+        val root = JSONObject(body)
+        val arr = root.optJSONArray("images") ?: JSONArray().apply { put(root) }
+        val list = mutableListOf<YituImage>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val imgObj = item.optJSONObject("image") ?: continue
+            val orig = imgObj.optJSONObject("original")?.optString("url").orEmpty()
+            val comp = imgObj.optJSONObject("compressed")?.optString("url").orEmpty().ifBlank { orig }
+            if (orig.isBlank()) continue
+            val id = item.optString("id").ifBlank { UUID.randomUUID().toString().take(8) }
+            val artist = item.optJSONObject("attribution")?.optJSONObject("artist")?.optString("username").orEmpty()
+            list += YituImage(
+                id = "neko_$id",
+                sourceId = source.id,
+                sourceName = "${source.name} · ${ch.label}",
+                imageUrl = orig,
+                previewUrl = comp,
+                title = if (artist.isNotBlank()) "画师：$artist" else ch.label,
+                author = artist,
+                width = 900,
+                height = 1200
+            )
+        }
+        if (list.isEmpty()) throw IOException("Nekosia 返回为空")
+        return list
+    }
+
+    private suspend fun fetchLoliconBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> {
+        val r18Param = when (ch.key) {
+            "r18" -> 1
+            "r18_mix" -> 2
+            else -> 0
+        }
+        val tagQuery = when (ch.key) {
+            "sfw_scenery" -> "&tag=${URLEncoder.encode("风景", "UTF-8")}"
+            "sfw_white" -> "&tag=${URLEncoder.encode("白发", "UTF-8")}"
+            else -> ""
+        }
+        val url = "https://api.lolicon.app/setu/v2?r18=$r18Param&num=${count.coerceIn(4, 12)}&size=regular&size=original$tagQuery"
+        val body = NetworkClient.getString(url, client)
+        return parseLoliconBatch(body, source, ch)
+    }
+
+    internal fun parseLoliconBatch(
+        body: String,
+        source: ImageSource,
+        ch: SourceChannel
+    ): List<YituImage> {
+        val root = JSONObject(body)
+        val err = root.optString("error")
+        if (err.isNotBlank()) throw IOException("接口错误：$err")
+        val data = root.optJSONArray("data") ?: throw IOException("返回数据为空")
+        val result = mutableListOf<YituImage>()
+        for (i in 0 until data.length()) {
+            val item = data.optJSONObject(i) ?: continue
+            val urls = item.optJSONObject("urls") ?: continue
+            val orig = urls.optString("original").ifBlank { urls.optString("regular") }
+            val reg = urls.optString("regular").ifBlank { orig }
+            if (orig.isBlank()) continue
+            val pid = item.optLong("pid", 0L)
+            val w = item.optInt("width", 0)
+            val h = item.optInt("height", 0)
+            result += YituImage(
+                id = if (pid > 0) "pixiv_$pid" else UUID.randomUUID().toString().take(8),
+                sourceId = source.id,
+                sourceName = "${source.name} · ${ch.label}",
+                imageUrl = orig,
+                previewUrl = reg,
+                title = item.optString("title").ifBlank { "Pixiv 作品" },
+                author = item.optString("author"),
+                resolution = if (w > 0 && h > 0) "${w}×${h}" else "",
+                width = w,
+                height = h,
+                isR18 = item.optBoolean("r18", ch.isR18)
+            )
+        }
+        if (result.isEmpty()) throw IOException("Pixiv 暂未返回作品")
+        return result
+    }
+
+    private suspend fun fetchYandereBatch(
+        source: ImageSource,
+        ch: SourceChannel,
+        count: Int
+    ): List<YituImage> {
+        val ratingTag = when (ch.key) {
+            "questionable" -> "rating:questionable"
+            "explicit" -> "rating:explicit"
+            "highres" -> "rating:safe+order:score"
+            else -> "rating:safe"
+        }
+        val page = Random.nextInt(1, 25)
+        val url = "https://yande.re/post.json?limit=${count + 4}&page=$page&tags=$ratingTag"
+        val body = NetworkClient.getString(url, client)
+        return parseYandereBatch(body, source, ch, count)
+    }
+
+    internal fun parseYandereBatch(
+        body: String,
+        source: ImageSource,
+        ch: SourceChannel,
+        limit: Int = 8
+    ): List<YituImage> {
+        val arr = JSONArray(body)
+        val result = mutableListOf<YituImage>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val sample = obj.optString("sample_url").ifBlank { obj.optString("file_url") }
+            val preview = obj.optString("preview_url").ifBlank { sample }
+            if (sample.isBlank()) continue
+            val id = obj.optLong("id", 0L)
+            val w = obj.optInt("width", 0)
+            val h = obj.optInt("height", 0)
+            val tags = obj.optString("tags").split(" ").filter { it.isNotBlank() }.take(4)
+            result += YituImage(
+                id = "yandere_$id",
+                sourceId = source.id,
+                sourceName = "${source.name} · ${ch.label}",
+                imageUrl = sample,
+                previewUrl = preview,
+                title = tags.firstOrNull()?.replace('_', ' ') ?: ch.label,
+                author = obj.optString("author"),
+                resolution = if (w > 0 && h > 0) "${w}×${h}" else "",
+                width = w,
+                height = h,
+                tags = tags,
+                isR18 = ch.isR18
+            )
+        }
+        if (result.isEmpty()) throw IOException("Yande.re 返回为空")
+        return result.shuffled().take(limit)
+    }
+
+    private fun extractUrlFromTextOrJson(raw: String): String {
+        if (raw.startsWith("http://") || raw.startsWith("https://")) return raw
+        if (raw.startsWith("{")) {
+            val obj = JSONObject(raw)
+            return obj.optString("pic")
+                .ifBlank { obj.optString("imgurl") }
+                .ifBlank { obj.optString("url") }
+                .trim()
+        }
+        return ""
     }
 }

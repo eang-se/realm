@@ -12,113 +12,104 @@ class YituRepositoryTest {
     private val repo = YituRepository()
 
     @Test
-    fun getSources_filtersR18ByDefault() {
-        val safe = repo.getSources(includeR18 = false)
-        val all = repo.getSources(includeR18 = true)
-        assertTrue(safe.none { it.isR18 })
-        assertTrue(all.any { it.isR18 })
-        assertTrue(all.size > safe.size)
+    fun sources_areUniquePerProviderAndHaveChannels() {
+        val sources = repo.getSources()
+        assertEquals(sources.size, sources.map { it.id }.toSet().size)
+        assertTrue(sources.size >= 10)
+        assertTrue(sources.all { it.channels.isNotEmpty() })
+
+        // Verify R18 channels are gated cleanly inside their single provider
+        val lolicon = repo.findSource("lolicon")
+        val safeCh = repo.getVisibleChannels(lolicon, includeR18 = false)
+        val allCh = repo.getVisibleChannels(lolicon, includeR18 = true)
+        assertTrue(safeCh.none { it.isR18 })
+        assertTrue(allCh.any { it.isR18 })
+        assertTrue(lolicon.needsProxy)
+        assertFalse(repo.findSource("birdpaper").needsProxy)
+        assertFalse(repo.findSource("alcy").needsProxy)
     }
 
     @Test
-    fun parseBingJson_extractsTitleCopyrightAndAbsoluteUrl() {
-        val json = """
+    fun parseBingAndBirdPaper_extractUrlsAndTitles() {
+        val bingJson = """
             {
               "images": [{
-                "enddate": "20261226",
-                "url": "/th?id=OHR.Snow_1920x1080.jpg",
+                "startdate": "20261226",
+                "urlbase": "/th?id=OHR.Snow",
                 "title": "冬日雪景",
                 "copyright": "Snow Scene (© Photographer)"
               }]
             }
         """.trimIndent()
-        val img = repo.parseBingJson(json, repo.findSource("bing"), "u1")
-        assertEquals("https://cn.bing.com/th?id=OHR.Snow_1920x1080.jpg", img.imageUrl)
-        assertEquals("冬日雪景", img.title)
-        assertEquals("Bing 2026-12-26", img.sourceName)
-        assertEquals("1920×1080", img.resolution)
+        val bingList = repo.parseBingBatch(bingJson, repo.findSource("bing"))
+        assertEquals("https://cn.bing.com/th?id=OHR.Snow_UHD.jpg", bingList.first().imageUrl)
+        assertEquals("https://cn.bing.com/th?id=OHR.Snow_800x480.jpg", bingList.first().previewUrl)
+        assertEquals("冬日雪景", bingList.first().title)
+
+        val bpJson = """{"errno":0,"data":{"list":[{"id":"101","url":"http://cdn.birdpaper.cn/a.jpg","tag":"雪山风光"}]}}"""
+        val bpSrc = repo.findSource("birdpaper")
+        val bpList = repo.parseBirdPaperBatch(bpJson, bpSrc, bpSrc.channels.first())
+        assertEquals("https://cdn.birdpaper.cn/a.jpg", bpList.first().imageUrl)
+        assertEquals("雪山风光", bpList.first().title)
     }
 
     @Test
-    fun parseDmoeAndBtstuAndXjh_parseValidUrls() {
-        val dmoe = repo.parseDmoeJson(
-            """{"code":200,"imgurl":"https://example.com/a.jpg","width":"1920","height":"1080"}""",
-            repo.findSource("dmoe"),
-            "u2"
+    fun parseWallhavenArticAndNasa_coverNonAnimeDiverseSources() {
+        val whSrc = repo.findSource("wallhaven")
+        val whList = repo.parseWallhavenBatch(
+            """{"data":[{"id":"k8rgd6","path":"https://w.wallhaven.cc/full/k8/wallhaven-k8rgd6.jpg","thumbs":{"large":"https://th.wallhaven.cc/lg/k8/k8rgd6.jpg"},"dimension_x":3840,"dimension_y":2160,"resolution":"3840x2160"}]}""",
+            whSrc,
+            whSrc.channels.first()
         )
-        assertEquals("https://example.com/a.jpg", dmoe.imageUrl)
-        assertEquals("1920×1080", dmoe.resolution)
+        assertEquals("https://w.wallhaven.cc/full/k8/wallhaven-k8rgd6.jpg", whList.first().imageUrl)
+        assertEquals("https://th.wallhaven.cc/lg/k8/k8rgd6.jpg", whList.first().previewUrl)
+        assertEquals(3840, whList.first().width)
 
-        val btstu = repo.parseBtstuJson(
-            """{"code":"200","imgurl":"https:\/\/img.btstu.cn\/test.jpg","width":"1920","height":"1080"}""",
-            repo.findSource("btstu"),
-            "u3"
+        val artSrc = repo.findSource("artic")
+        val artList = repo.parseArticBatch(
+            """{"data":[{"id":42,"title":"Starry Night","artist_title":"Van Gogh","image_id":"abc-123"}]}""",
+            artSrc,
+            artSrc.channels.first()
         )
-        assertEquals("https://img.btstu.cn/test.jpg", btstu.imageUrl)
+        assertEquals("https://www.artic.edu/iiif/2/abc-123/full/1686,/0/default.jpg", artList.first().imageUrl)
+        assertEquals("Starry Night", artList.first().title)
 
-        val xjh = repo.parseXjhJson(
-            """{"error":0,"img":"//img.xjh.me/img/test.jpg","result":200}""",
-            repo.findSource("xjh"),
-            "u4"
+        val nasaSrc = repo.findSource("nasa")
+        val nasaList = repo.parseNasaBatch(
+            """{"collection":{"items":[{"data":[{"nasa_id":"N1","title":"Carina Nebula"}],"links":[{"render":"image","href":"https://images-assets.nasa.gov/image/N1/N1~thumb.jpg"}]}]}}""",
+            nasaSrc,
+            nasaSrc.channels.first()
         )
-        assertEquals("https://img.xjh.me/img/test.jpg", xjh.imageUrl)
+        assertEquals("https://images-assets.nasa.gov/image/N1/N1~medium.jpg", nasaList.first().imageUrl)
+        assertEquals("Carina Nebula", nasaList.first().title)
     }
 
     @Test
-    fun parseR10086Json_extractsTokenUrl() {
-        val img = repo.parseR10086Json(
-            """{"url":"https:\/\/api.r10086.com\/test.php?token=abc"}""",
-            repo.findSource("r10086"),
-            "u5",
-            "原神"
+    fun parseLoliconAndYandere_extractPreviewAndFullMetadata() {
+        val lSrc = repo.findSource("lolicon")
+        val lList = repo.parseLoliconBatch(
+            """{"error":"","data":[{"pid":123456,"title":"星空","author":"画师A","width":1600,"height":2000,"r18":false,"urls":{"regular":"https://i.pixiv.nl/reg.jpg","original":"https://i.pixiv.nl/orig.jpg"}}]}""",
+            lSrc,
+            lSrc.channels.first()
         )
-        assertEquals("https://api.r10086.com/test.php?token=abc", img.imageUrl)
-        assertEquals("樱道 · 原神", img.sourceName)
-        assertEquals(listOf("原神"), img.tags)
-    }
+        assertEquals("https://i.pixiv.nl/orig.jpg", lList.first().imageUrl)
+        assertEquals("https://i.pixiv.nl/reg.jpg", lList.first().previewUrl)
+        assertEquals("1600×2000", lList.first().resolution)
 
-    @Test
-    fun parseLoliconAndBooru_extractMetadata() {
-        val lolicon = repo.parseLoliconJson(
-            """
-            {
-              "error": "",
-              "data": [{
-                "pid": 123456,
-                "title": "星空",
-                "author": "画师A",
-                "width": 1600,
-                "height": 2000,
-                "tags": ["Original", "Sky"],
-                "urls": {"regular": "https://i.pixiv.nl/img.jpg"}
-              }]
-            }
-            """.trimIndent(),
-            repo.findSource("lolicon_sfw"),
-            "u6",
-            isR18 = false
+        val ySrc = repo.findSource("yandere")
+        val yList = repo.parseYandereBatch(
+            """[{"id":999,"tags":"anime sky","width":2560,"height":1440,"author":"u1","preview_url":"https://files.yande.re/prev.jpg","sample_url":"https://files.yande.re/samp.jpg"}]""",
+            ySrc,
+            ySrc.channels.last()
         )
-        assertEquals("https://i.pixiv.nl/img.jpg", lolicon.imageUrl)
-        assertEquals("星空", lolicon.title)
-        assertTrue(lolicon.author.contains("123456"))
-        assertEquals("1600×2000", lolicon.resolution)
-        assertFalse(lolicon.isR18)
-
-        val booru = repo.parseBooruJson(
-            """[{"id":999,"tags":"anime sky cloud","width":2560,"height":1440,"author":"user1","jpeg_url":"https://files.yande.re/img.jpg"}]""",
-            repo.findSource("yandere_r18"),
-            "u7",
-            isR18 = true,
-            randomIndex = 0
-        )
-        assertEquals("https://files.yande.re/img.jpg", booru.imageUrl)
-        assertEquals("#999", booru.title)
-        assertEquals("2560×1440", booru.resolution)
-        assertTrue(booru.isR18)
+        assertEquals("https://files.yande.re/samp.jpg", yList.first().imageUrl)
+        assertEquals("https://files.yande.re/prev.jpg", yList.first().previewUrl)
+        assertTrue(yList.first().isR18)
     }
 
     @Test(expected = IOException::class)
     fun parseLolicon_emptyDataThrows() {
-        repo.parseLoliconJson("""{"error":"","data":[]}""", repo.findSource("lolicon_sfw"), "u8", false)
+        val lSrc = repo.findSource("lolicon")
+        repo.parseLoliconBatch("""{"error":"","data":[]}""", lSrc, lSrc.channels.first())
     }
 }

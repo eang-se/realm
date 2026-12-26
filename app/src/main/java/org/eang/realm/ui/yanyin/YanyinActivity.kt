@@ -283,7 +283,7 @@ class YanyinActivity : AppCompatActivity() {
         })
 
         binding.cardMusicNetease.setOnClickListener {
-            BrowserActivity.open(this, "https://music.163.com/m/", "网易云音乐")
+            BrowserActivity.open(this, "https://patatap.com/", "Patatap 声光乐器")
         }
         binding.cardMusicMikutap.setOnClickListener {
             BrowserActivity.open(this, "https://aidn.jp/mikutap/", "Mikutap")

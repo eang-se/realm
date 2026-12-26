@@ -1,6 +1,7 @@
 package org.eang.realm.ui.yitu
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -11,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +30,7 @@ import coil.load
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
@@ -39,6 +42,7 @@ import org.eang.realm.core.ui.SystemBarsHelper
 import org.eang.realm.data.model.ImageSource
 import org.eang.realm.data.model.YituImage
 import org.eang.realm.databinding.ActivityYituBinding
+import org.eang.realm.ui.gallery.LocalGalleryActivity
 
 class YituActivity : AppCompatActivity() {
 
@@ -76,7 +80,7 @@ class YituActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
-        setupR10Tags()
+        binding.btnCategoryKey.setOnClickListener { showCategorySheet() }
         setupGallery()
         observeUiState()
     }
@@ -84,20 +88,6 @@ class YituActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshFavoriteSet()
-    }
-
-    private fun setupR10Tags() {
-        val group = binding.r10TagGroup
-        group.removeAllViews()
-        viewModel.repository.r10086Tags.forEach { tag ->
-            val chip = Chip(this).apply {
-                text = tag
-                isCheckable = true
-                isCheckedIconVisible = false
-                setOnClickListener { viewModel.selectR10Tag(tag) }
-            }
-            group.addView(chip)
-        }
     }
 
     private fun setupGallery() {
@@ -152,15 +142,15 @@ class YituActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect { state ->
                     val src = state.selectedSource
+                    val ch = state.selectedChannel
                     binding.toolbar.subtitle = buildString {
                         append(src.name)
-                        if (src.id == "r10086") append(" · ${state.selectedR10Tag}")
+                        append(" · ${ch.label}")
                         if (src.needsProxy) append(" · 需代理")
                     }
+                    binding.tvCategoryKey.text = "${ch.label} ▾"
 
                     syncSourceChips(state.sources, src.id)
-                    binding.r10TagBar.visibility = if (src.supportsSubTags) View.VISIBLE else View.GONE
-                    syncR10TagSelection(state.selectedR10Tag)
                     binding.proxyHintBar.visibility = if (src.needsProxy) View.VISIBLE else View.GONE
 
                     binding.swipeRefresh.isRefreshing = state.isRefreshing
@@ -190,9 +180,6 @@ class YituActivity : AppCompatActivity() {
                     text = if (src.needsProxy) "${src.name} · 代理" else src.name
                     isCheckable = true
                     isCheckedIconVisible = false
-                    if (src.isR18) {
-                        setTextColor(ContextCompat.getColor(this@YituActivity, R.color.dangerColor))
-                    }
                     setOnClickListener { viewModel.selectSource(src) }
                 }
                 group.addView(chip)
@@ -205,12 +192,100 @@ class YituActivity : AppCompatActivity() {
         }
     }
 
-    private fun syncR10TagSelection(selectedTag: String) {
-        for (i in 0 until binding.r10TagGroup.childCount) {
-            val chip = binding.r10TagGroup.getChildAt(i) as? Chip ?: continue
-            val match = chip.text?.toString() == selectedTag
-            if (chip.isChecked != match) chip.isChecked = match
+    /** Dedicated Category / Channel Picker BottomSheet (分类键单设) */
+    private fun showCategorySheet() {
+        val state = viewModel.uiState.value
+        val src = state.selectedSource
+        val dp = resources.displayMetrics.density
+        val dialog = BottomSheetDialog(this)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = (20 * dp).toInt()
+            setPadding(p, p, p, (28 * dp).toInt())
+            setBackgroundColor(ContextCompat.getColor(this@YituActivity, R.color.surfaceCard))
         }
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val tvTitle = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            text = "${src.name} · 频道分类"
+            textSize = 17f
+            paint.isFakeBoldText = true
+            setTextColor(ContextCompat.getColor(this@YituActivity, R.color.textColorPrimary))
+        }
+        headerRow.addView(tvTitle)
+
+        if (src.hasR18Channels) {
+            val tvR18 = TextView(this).apply {
+                text = "限制级"
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@YituActivity, R.color.dangerColor))
+                setPadding(0, 0, (6 * dp).toInt(), 0)
+            }
+            val sw = MaterialSwitch(this).apply {
+                isChecked = state.r18Unlocked
+                setOnCheckedChangeListener { btn, checked ->
+                    if (!btn.isPressed) return@setOnCheckedChangeListener
+                    if (checked) {
+                        isChecked = false
+                        MaterialAlertDialogBuilder(this@YituActivity)
+                            .setTitle("限制级频道确认")
+                            .setMessage("开启后将在支持限制级频道的图源中显示对应分类，请确认您已年满 18 周岁并遵守当地法律法规。")
+                            .setPositiveButton("确认开启") { _, _ ->
+                                viewModel.setR18Unlocked(true)
+                                dialog.dismiss()
+                                showCategorySheet()
+                            }
+                            .setNegativeButton("取消", null)
+                            .show()
+                    } else {
+                        viewModel.setR18Unlocked(false)
+                        dialog.dismiss()
+                        showCategorySheet()
+                    }
+                }
+            }
+            headerRow.addView(tvR18)
+            headerRow.addView(sw)
+        }
+        root.addView(headerRow)
+
+        val tvSub = TextView(this).apply {
+            text = src.subtitle
+            textSize = 12.5f
+            setTextColor(ContextCompat.getColor(this@YituActivity, R.color.textColorSecondary))
+            setPadding(0, (4 * dp).toInt(), 0, (14 * dp).toInt())
+        }
+        root.addView(tvSub)
+
+        val chipGroup = ChipGroup(this).apply {
+            chipSpacingHorizontal = (8 * dp).toInt()
+            chipSpacingVertical = (6 * dp).toInt()
+        }
+        state.visibleChannels.forEach { ch ->
+            val chip = Chip(this).apply {
+                text = ch.label
+                isCheckable = true
+                isCheckedIconVisible = false
+                isChecked = ch.key == state.selectedChannel.key
+                if (ch.isR18) {
+                    setTextColor(ContextCompat.getColor(this@YituActivity, R.color.dangerColor))
+                }
+                setOnClickListener {
+                    viewModel.selectChannel(ch)
+                    dialog.dismiss()
+                }
+            }
+            chipGroup.addView(chip)
+        }
+        root.addView(chipGroup)
+
+        dialog.setContentView(root)
+        dialog.show()
     }
 
     private fun requestSave(img: YituImage) {
@@ -236,7 +311,11 @@ class YituActivity : AppCompatActivity() {
                     filePrefix = img.sourceId
                 )
             }.onSuccess {
-                Snackbar.make(binding.root, "已保存至相册 Pictures/之境/一图", Snackbar.LENGTH_SHORT).show()
+                Snackbar.make(binding.root, "已保存至本地图库", Snackbar.LENGTH_SHORT)
+                    .setAction("查看图库") {
+                        startActivity(Intent(this@YituActivity, LocalGalleryActivity::class.java))
+                    }
+                    .show()
             }.onFailure { err ->
                 Snackbar.make(binding.root, "保存失败：${err.message}", Snackbar.LENGTH_SHORT).show()
             }
@@ -253,7 +332,7 @@ class YituActivity : AppCompatActivity() {
         switchR18.isChecked = state.r18Unlocked
 
         val adapter = SourceRowAdapter(
-            items = viewModel.repository.getSources(state.r18Unlocked),
+            items = viewModel.repository.getSources(),
             selectedId = state.selectedSource.id
         ) { src ->
             viewModel.selectSource(src)
@@ -267,24 +346,16 @@ class YituActivity : AppCompatActivity() {
             if (checked) {
                 switchR18.isChecked = false
                 MaterialAlertDialogBuilder(this)
-                    .setTitle("限制级分区确认")
-                    .setMessage("该分区包含第三方网络限制级图源，请确认您已年满 18 周岁并遵守所在地区的法律法规。")
+                    .setTitle("限制级频道确认")
+                    .setMessage("开启后将在 Wallhaven、Pixiv 精选、Yande.re 的分类菜单中解锁限制级频道。请确认您已年满 18 周岁并遵守所在地区的法律法规。")
                     .setPositiveButton("确认开启") { _, _ ->
                         viewModel.setR18Unlocked(true)
                         switchR18.isChecked = true
-                        adapter.updateItems(
-                            viewModel.repository.getSources(true),
-                            viewModel.uiState.value.selectedSource.id
-                        )
                     }
                     .setNegativeButton("取消", null)
                     .show()
             } else {
                 viewModel.setR18Unlocked(false)
-                adapter.updateItems(
-                    viewModel.repository.getSources(false),
-                    viewModel.uiState.value.selectedSource.id
-                )
             }
         }
 
@@ -334,6 +405,7 @@ class YituActivity : AppCompatActivity() {
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_yitu_v3, menu)
         menu.add(0, 901, 0, "切换列数").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        menu.add(0, 902, 0, "打开本地图库").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         return true
     }
 
@@ -350,6 +422,10 @@ class YituActivity : AppCompatActivity() {
             901 -> {
                 spanCount = if (spanCount == 2) 1 else 2
                 (binding.rvGallery.layoutManager as? StaggeredGridLayoutManager)?.spanCount = spanCount
+                true
+            }
+            902 -> {
+                startActivity(Intent(this, LocalGalleryActivity::class.java))
                 true
             }
             else -> super.onOptionsItemSelected(item)
@@ -385,20 +461,22 @@ class YituActivity : AppCompatActivity() {
             val targetHeightDp = when {
                 item.width > 0 && item.height > 0 -> {
                     val ratio = item.height.toFloat() / item.width.toFloat()
-                    (185f * ratio).coerceIn(135f, 300f)
+                    (185f * ratio).coerceIn(132f, 290f)
                 }
-                position % 3 == 0 -> 240f
-                position % 3 == 1 -> 185f
-                else -> 215f
+                position % 3 == 0 -> 235f
+                position % 3 == 1 -> 180f
+                else -> 210f
             }
             holder.ivCover.layoutParams = holder.ivCover.layoutParams.apply {
                 height = (targetHeightDp * dp).toInt()
             }
 
-            holder.ivCover.load(item.imageUrl) {
-                memoryCacheKey(item.cacheKey)
-                diskCacheKey(item.cacheKey)
-                crossfade(200)
+            // Load fast previewUrl for smooth waterfall scrolling; full imageUrl loads on viewer/save
+            val thumbUrl = item.previewUrl.ifBlank { item.imageUrl }
+            holder.ivCover.load(thumbUrl) {
+                memoryCacheKey("${item.cacheKey}_thumb")
+                diskCacheKey("${item.cacheKey}_thumb")
+                crossfade(180)
             }
 
             holder.tvTitle.text = item.title.ifBlank { item.sourceName }
@@ -440,16 +518,10 @@ class YituActivity : AppCompatActivity() {
     }
 
     private class SourceRowAdapter(
-        private var items: List<ImageSource>,
-        private var selectedId: String,
+        private val items: List<ImageSource>,
+        private val selectedId: String,
         private val onClick: (ImageSource) -> Unit
     ) : RecyclerView.Adapter<SourceRowAdapter.Holder>() {
-
-        fun updateItems(newItems: List<ImageSource>, currentId: String) {
-            items = newItems
-            selectedId = currentId
-            notifyDataSetChanged()
-        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val view = LayoutInflater.from(parent.context)
@@ -467,11 +539,7 @@ class YituActivity : AppCompatActivity() {
             holder.tvName.setTextColor(
                 ContextCompat.getColor(
                     ctx,
-                    when {
-                        item.id == selectedId -> R.color.brandPrimary
-                        item.isR18 -> R.color.dangerColor
-                        else -> R.color.textColorPrimary
-                    }
+                    if (item.id == selectedId) R.color.brandPrimary else R.color.textColorPrimary
                 )
             )
             holder.itemView.setOnClickListener { onClick(item) }
@@ -525,9 +593,9 @@ class YituActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val item = items[position]
-            holder.iv.load(item.imageUrl) {
-                memoryCacheKey(item.cacheKey)
-                diskCacheKey(item.cacheKey)
+            holder.iv.load(item.previewUrl.ifBlank { item.imageUrl }) {
+                memoryCacheKey("${item.cacheKey}_thumb")
+                diskCacheKey("${item.cacheKey}_thumb")
                 size(360)
             }
             holder.itemView.setOnClickListener {

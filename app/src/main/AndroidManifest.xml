@@ -39,6 +39,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.gallery.LocalGalleryActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.yitu.ImageViewerActivity"
             android:exported="false"
             android:theme="@style/Theme.Realm.Fullscreen" />
@@ -90,6 +94,17 @@
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
             android:exported="false"
             android:hardwareAccelerated="true" />
+
+        <activity
+            android:name=".ui.fenfan.AnimeDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.fenfan.AnimePlayerActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:theme="@style/Theme.Realm.Fullscreen" />
 
         <activity
             android:name=".ui.tools.ToolsActivity"
