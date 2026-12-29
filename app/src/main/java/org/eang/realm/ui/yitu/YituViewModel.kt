@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,6 +102,7 @@ class YituViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 r18Unlocked = unlocked,
                 visibleChannels = newChs,
+                items = if (cur.selectedChannel != newSelectedCh) emptyList() else it.items,
                 selectedChannel = newSelectedCh
             )
         }
@@ -122,6 +124,7 @@ class YituViewModel(application: Application) : AndroidViewModel(application) {
                     cur.copy(items = batch, isRefreshing = false, errorMessage = null)
                 }
             }.onFailure { err ->
+                if (err is CancellationException) throw err
                 val hint = if (state.selectedSource.needsProxy) {
                     "该图源位于海外，需代理访问（${err.message ?: "连接失败"}）"
                 } else {
@@ -145,10 +148,11 @@ class YituViewModel(application: Application) : AndroidViewModel(application) {
             }.onSuccess { more ->
                 _uiState.update { cur ->
                     val existingUrls = cur.items.map { it.imageUrl }.toSet()
-                    val merged = cur.items + more.filterNot { it.imageUrl in existingUrls }
+                    val merged = cur.items + more.distinctBy { it.imageUrl }.filterNot { it.imageUrl in existingUrls }
                     cur.copy(items = merged, isLoadingMore = false)
                 }
-            }.onFailure {
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
                 _uiState.update { cur -> cur.copy(isLoadingMore = false) }
             }
         }

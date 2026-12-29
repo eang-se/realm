@@ -16,34 +16,24 @@ import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
-import kotlinx.coroutines.launch
 import org.eang.realm.R
-import org.eang.realm.core.storage.ImageSaver
 import org.eang.realm.core.ui.SystemBarsHelper
-import org.eang.realm.data.model.LocalImageItem
 import org.eang.realm.databinding.ActivityToolsBinding
 import org.eang.realm.ui.about.CacheManagerActivity
-import org.eang.realm.ui.yitu.ImageViewerActivity
 import java.util.Calendar
 import java.util.Locale
 
@@ -52,7 +42,6 @@ class ToolsActivity : AppCompatActivity() {
     private lateinit var binding: ActivityToolsBinding
     private var currentCategory = UnitConverterEngine.Category.LENGTH
     private var currentUnits: List<UnitConverterEngine.UnitDef> = emptyList()
-    private lateinit var galleryAdapter: LocalGalleryAdapter
 
     private var pomodoroTimer: CountDownTimer? = null
     private var pomodoroRunning = false
@@ -90,12 +79,12 @@ class ToolsActivity : AppCompatActivity() {
 
         setupUnitConverter()
         setupRandomizer()
-        setupLocalGallery()
-        setupTabs(intent.getIntExtra(EXTRA_TAB, TAB_UNIT))
+        setupTabs(savedInstanceState?.getInt("activeTab") ?: intent.getIntExtra(EXTRA_TAB, TAB_UNIT))
     }
 
-    override fun onResume() {
-        super.onResume()
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("activeTab", binding.tabLayout.selectedTabPosition)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
@@ -104,29 +93,40 @@ class ToolsActivity : AppCompatActivity() {
     }
 
     private fun setupTabs(initialTab: Int) {
-        val tabs = listOf(
-            "单位换算", "随机决策", "科学计算", "编码文本",
-            "进制色值", "日期倒数", "番茄专注"
-        )
+        val tabs = org.eang.realm.ui.main.Library.tabs
         tabs.forEach { title ->
             binding.tabLayout.addTab(binding.tabLayout.newTab().setText(title))
         }
         binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) = showTab(tab.position)
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                org.eang.realm.ui.main.Library.record(this@ToolsActivity, "tab" + tab.position)
+                showTab(tab.position)
+            }
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
         val clamped = initialTab.coerceIn(0, tabs.lastIndex)
-        binding.tabLayout.getTabAt(clamped)?.select()
-        showTab(clamped)
+        if (clamped == TAB_UNIT) showTab(clamped) else binding.tabLayout.getTabAt(clamped)?.select()
     }
 
+    private val toolViews = mutableMapOf<Int, List<View>>()
+    private var lastTab = TAB_UNIT
     private fun showTab(index: Int) {
+        val host = binding.extraToolHost
+        if (lastTab >= TAB_CALC) {
+            toolViews[lastTab] = List(host.childCount) { host.getChildAt(it) }
+            host.removeAllViews()
+        }
+        lastTab = index
+        binding.panelExtra.scrollTo(0, 0)
         binding.panelUnit.visibility = if (index == TAB_UNIT) View.VISIBLE else View.GONE
         binding.panelRandom.visibility = if (index == TAB_RANDOM) View.VISIBLE else View.GONE
-        binding.panelGallery.visibility = View.GONE
         binding.panelExtra.visibility = if (index in TAB_CALC..TAB_POMODORO) View.VISIBLE else View.GONE
 
+        toolViews[index]?.let { children ->
+            children.forEach { host.addView(it) }
+            return
+        }
         when (index) {
             TAB_CALC -> renderCalculatorTool()
             TAB_TEXT -> renderTextCodecTool()
@@ -210,6 +210,7 @@ class ToolsActivity : AppCompatActivity() {
 
     private fun tonalButton(): MaterialButton {
         return MaterialButton(this).apply {
+            setPadding(4, 0, 4, 0)
             backgroundTintList = ColorStateList.valueOf(
                 ContextCompat.getColor(this@ToolsActivity, R.color.brandPrimaryContainer)
             )
@@ -563,6 +564,16 @@ class ToolsActivity : AppCompatActivity() {
         val dp = resources.displayMetrics.density
 
         val (card, inner) = cardShell("专注番茄钟")
+        val clock = getSharedPreferences("pomodoro", MODE_PRIVATE)
+        var duration = clock.getLong("duration", 25 * 60000L)
+        var deadline = clock.getLong("end", 0)
+        pomodoroRemainingMs = if (deadline > 0) (deadline - System.currentTimeMillis()).coerceIn(0L, duration)
+            else clock.getLong("left", duration)
+        val resumeTimer = deadline > 0 && pomodoroRemainingMs > 0
+        fun persist() {
+            clock.edit().putLong("duration", duration).putLong("end", deadline)
+                .putLong("left", pomodoroRemainingMs).apply()
+        }
         val tvClock = TextView(this).apply {
             gravity = Gravity.CENTER
             textSize = 46f
@@ -572,7 +583,7 @@ class ToolsActivity : AppCompatActivity() {
         }
 
         fun formatClock(ms: Long): String {
-            val totalSec = (ms / 1000L).coerceAtLeast(0L)
+            val totalSec = ((ms + 999) / 1000L).coerceAtLeast(0L)
             return String.format(Locale.US, "%02d:%02d", totalSec / 60, totalSec % 60)
         }
         tvClock.text = formatClock(pomodoroRemainingMs)
@@ -596,9 +607,12 @@ class ToolsActivity : AppCompatActivity() {
                 setOnClickListener {
                     pomodoroTimer?.cancel()
                     pomodoroRunning = false
-                    pomodoroRemainingMs = mins * 60 * 1000L
+                    duration = mins * 60000L
+                    deadline = 0
+                    pomodoroRemainingMs = duration
+                    persist()
                     tvClock.text = formatClock(pomodoroRemainingMs)
-                    btnStart.text = "开始专注"
+                    btnStart.text = "开始计时"
                 }
             }
             presetRow.addView(b)
@@ -609,14 +623,20 @@ class ToolsActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1.3f).apply {
                 marginEnd = (8 * dp).toInt()
             }
-            text = if (pomodoroRunning) "暂停" else "开始专注"
+            text = if (pomodoroRemainingMs in 1 until duration) "继续" else "开始计时"
             cornerRadius = (14 * dp).toInt()
             setOnClickListener {
                 if (pomodoroRunning) {
                     pomodoroTimer?.cancel()
                     pomodoroRunning = false
+                    pomodoroRemainingMs = (deadline - System.currentTimeMillis()).coerceIn(0L, duration)
+                    deadline = 0
+                    persist()
                     text = "继续"
                 } else {
+                    if (pomodoroRemainingMs <= 0) pomodoroRemainingMs = duration
+                    deadline = System.currentTimeMillis() + pomodoroRemainingMs
+                    persist()
                     pomodoroRunning = true
                     text = "暂停"
                     pomodoroTimer = object : CountDownTimer(pomodoroRemainingMs, 1000L) {
@@ -628,8 +648,10 @@ class ToolsActivity : AppCompatActivity() {
                         override fun onFinish() {
                             pomodoroRunning = false
                             pomodoroRemainingMs = 0L
+                            deadline = 0
+                            persist()
                             tvClock.text = "00:00"
-                            btnStart.text = "开始专注"
+                            btnStart.text = "开始计时"
                             Toast.makeText(this@ToolsActivity, "计时完成！", Toast.LENGTH_LONG).show()
                         }
                     }.start()
@@ -643,11 +665,14 @@ class ToolsActivity : AppCompatActivity() {
             setOnClickListener {
                 pomodoroTimer?.cancel()
                 pomodoroRunning = false
-                pomodoroRemainingMs = 25 * 60 * 1000L
+                deadline = 0
+                pomodoroRemainingMs = duration
+                persist()
                 tvClock.text = formatClock(pomodoroRemainingMs)
-                btnStart.text = "开始专注"
+                btnStart.text = "开始计时"
             }
         }
+        if (resumeTimer) btnStart.performClick()
         ctrlRow.addView(btnStart)
         ctrlRow.addView(btnReset)
 
@@ -780,37 +805,6 @@ class ToolsActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupLocalGallery() {
-        galleryAdapter = LocalGalleryAdapter(
-            onClick = { item ->
-                ImageViewerActivity.open(this, item.uriString, item.displayName, isLocal = true)
-            },
-            onLongClick = { item ->
-                MaterialAlertDialogBuilder(this)
-                    .setTitle("删除图片")
-                    .setMessage("确定删除「${item.displayName}」？")
-                    .setPositiveButton("删除") { _, _ ->
-                        lifecycleScope.launch {
-                            ImageSaver.deleteLocalImage(this@ToolsActivity, item.uriString)
-                            loadLocalGallery()
-                        }
-                    }
-                    .setNegativeButton("取消", null)
-                    .show()
-            }
-        )
-        binding.rvLocalGallery.layoutManager = GridLayoutManager(this, 3)
-        binding.rvLocalGallery.adapter = galleryAdapter
-    }
-
-    private fun loadLocalGallery() {
-        lifecycleScope.launch {
-            val items = ImageSaver.listSavedImages(this@ToolsActivity)
-            galleryAdapter.submit(items)
-            binding.tvGalleryEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-        }
-    }
-
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_tools, menu)
         return true
@@ -830,55 +824,4 @@ class ToolsActivity : AppCompatActivity() {
         }
     }
 
-    private class LocalGalleryAdapter(
-        private val onClick: (LocalImageItem) -> Unit,
-        private val onLongClick: (LocalImageItem) -> Unit
-    ) : RecyclerView.Adapter<LocalGalleryAdapter.Holder>() {
-
-        private var items: List<LocalImageItem> = emptyList()
-
-        fun submit(newItems: List<LocalImageItem>) {
-            items = newItems
-            notifyDataSetChanged()
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val dp = parent.resources.displayMetrics.density
-            val size = (parent.measuredWidth / 3).takeIf { it > 0 } ?: (110 * dp).toInt()
-            val card = MaterialCardView(parent.context).apply {
-                layoutParams = ViewGroup.MarginLayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    size
-                ).apply {
-                    val m = (4 * dp).toInt()
-                    setMargins(m, m, m, m)
-                }
-                radius = 12 * dp
-                cardElevation = 0f
-            }
-            val iv = ImageView(parent.context).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                scaleType = ImageView.ScaleType.CENTER_CROP
-            }
-            card.addView(iv)
-            return Holder(card, iv)
-        }
-
-        override fun onBindViewHolder(holder: Holder, position: Int) {
-            val item = items[position]
-            holder.iv.load(item.uriString) { size(360) }
-            holder.itemView.setOnClickListener { onClick(item) }
-            holder.itemView.setOnLongClickListener {
-                onLongClick(item)
-                true
-            }
-        }
-
-        override fun getItemCount(): Int = items.size
-
-        class Holder(v: View, val iv: ImageView) : RecyclerView.ViewHolder(v)
-    }
 }

@@ -115,12 +115,8 @@ class AboutActivity : AppCompatActivity() {
                 .setTitle("版本参数")
                 .setMessage(
                     "主程序：${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）\n" +
-                        "一图多元瀑布流：3.3\n" +
-                        "弋游与 B Games 直启引擎：3.3\n" +
-                        "纷繁 AGE 原生追番：3.3\n" +
-                        "本地图库 · 言音 · 函启：3.3\n" +
-                        "原生下载与缓存管理：3.3\n" +
-                        "实时云端协议同步：3.3\n" +
+                        "首页 · 发现 · 收藏 · 我的\n" +
+                        "弋游 · 分游戏手柄与屏幕设置\n" +
                         "当前系统：Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
                         "最低支持：Android 6.0 (API 23)"
                 )

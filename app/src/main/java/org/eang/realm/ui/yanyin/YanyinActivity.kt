@@ -62,7 +62,14 @@ class YanyinActivity : AppCompatActivity() {
         setupQuoteTab()
         setupEssayTab()
         setupAudioTab()
-        loadQuote()
+        val start = savedInstanceState?.getInt("section") ?: intent.getIntExtra("section", 0)
+        binding.tabLayout.getTabAt(start)?.select()
+        if (start == 0) loadQuote()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("section", binding.tabLayout.selectedTabPosition)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
@@ -79,6 +86,7 @@ class YanyinActivity : AppCompatActivity() {
                 binding.panelQuote.visibility = if (tab.position == 0) View.VISIBLE else View.GONE
                 binding.panelEssay.visibility = if (tab.position == 1) View.VISIBLE else View.GONE
                 binding.panelAudio.visibility = if (tab.position == 2) View.VISIBLE else View.GONE
+                if (tab.position == 0 && currentQuote == null) loadQuote()
                 if (tab.position == 1 && !essayLoadedOnce) {
                     essayLoadedOnce = true
                     loadEssay()

@@ -21,7 +21,7 @@ object RandomizerEngine {
         }
 
         if (!unique) {
-            val list = List(count) { random.nextInt(min, max + 1) }
+            val list = List(count) { random.nextLong(min.toLong(), max.toLong() + 1L).toInt() }
             return Result.success(list)
         }
 
@@ -32,7 +32,7 @@ object RandomizerEngine {
             return Result.success(pool.take(count))
         }
         while (picked.size < count) {
-            picked.add(random.nextInt(min, max + 1))
+            picked.add(random.nextLong(min.toLong(), max.toLong() + 1L).toInt())
         }
         return Result.success(picked.toList())
     }

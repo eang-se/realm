@@ -1,69 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 玄夜星境 · Obsidian Ink & Moonlit Cyan-Gold Palette -->
-    <color name="windowBackground">#FF0C1015</color>
-    <color name="surfacePage">#FF0C1015</color>
-    <color name="surfaceCard">#FF141B23</color>
-    <color name="surfaceCardVariant">#FF1C2530</color>
-    <color name="surfaceStroke">#FF263240</color>
-    <color name="bottomBarBackground">#FF11171F</color>
-    <color name="imagePlaceholder">#FF1A222D</color>
+    <!-- 玄墨月雾 · Obsidian Ink & Moonlit Mist Cyan Palette -->
+    <color name="windowBackground">#0D1117</color>
+    <color name="surfacePage">#0D1117</color>
+    <color name="surfaceCard">#151B25</color>
+    <color name="surfaceCardVariant">#1E2634</color>
+    <color name="surfaceStroke">#263143</color>
+    <color name="bottomBarBackground">#F2151C27</color>
+    <color name="imagePlaceholder">#19212E</color>
 
-    <color name="textColorPrimary">#FFF0EEE9</color>
-    <color name="textColorSecondary">#FF929CA8</color>
-    <color name="dividerColor">#FF222D3B</color>
+    <color name="textColorPrimary">#EFF3F8</color>
+    <color name="textColorSecondary">#8E9CB0</color>
+    <color name="dividerColor">#222C3C</color>
 
-    <!-- 月白冰青 Moonlit Mineral Cyan -->
-    <color name="brandPrimary">#FF64BBD9</color>
-    <color name="brandOnPrimary">#FF081B24</color>
-    <color name="brandPrimaryContainer">#FF173240</color>
-    <color name="brandOnPrimaryContainer">#FFCDEBF6</color>
-    <color name="brandSecondary">#FFE8845A</color>
-    <color name="brandSecondaryContainer">#FF352119</color>
-    <color name="brandOnSecondaryContainer">#FFFFD8C8</color>
+    <!-- 月白青 Moonlit Mist Cyan -->
+    <color name="brandPrimary">#6DC1DE</color>
+    <color name="brandOnPrimary">#091C26</color>
+    <color name="brandPrimaryContainer">#193545</color>
+    <color name="brandOnPrimaryContainer">#D3EFF9</color>
+    <color name="brandSecondary">#EB8A63</color>
+    <color name="brandSecondaryContainer">#35211A</color>
+    <color name="brandOnSecondaryContainer">#FFD9CA</color>
 
     <!-- Midnight Obsidian Aura -->
-    <color name="heroGradStart">#FF12232E</color>
-    <color name="heroGradMid">#FF0F1720</color>
-    <color name="heroGradEnd">#FF0C1015</color>
+    <color name="heroGradStart">#132431</color>
+    <color name="heroGradMid">#0F1620</color>
+    <color name="heroGradEnd">#0D1117</color>
 
     <!-- Editorial Seal & Flagship Washes -->
-    <color name="sealBg">#FF64BBD9</color>
-    <color name="sealText">#FF091A22</color>
-    <color name="flagshipYituStart">#FF142834</color>
-    <color name="flagshipYituEnd">#FF141B23</color>
-    <color name="flagshipYiyouStart">#FF2B1D19</color>
-    <color name="flagshipYiyouEnd">#FF141B23</color>
-    <color name="updateDot">#FFFF6B6F</color>
+    <color name="sealBg">#6DC1DE</color>
+    <color name="sealText">#091B24</color>
+    <color name="flagshipYituStart">#152936</color>
+    <color name="flagshipYituEnd">#151B25</color>
+    <color name="flagshipYiyouStart">#2B1E1A</color>
+    <color name="flagshipYiyouEnd">#151B25</color>
+    <color name="updateDot">#FF6B6F</color>
 
     <!-- Pillar Signature Pigments (Night) -->
-    <color name="accentYitu">#FF64BBD9</color>
-    <color name="accentYituBg">#FF162E3B</color>
-    <color name="accentYiyou">#FFED8A62</color>
-    <color name="accentYiyouBg">#FF342019</color>
-    <color name="accentGallery">#FF5AC49C</color>
-    <color name="accentGalleryBg">#FF153028</color>
-    <color name="accentYanyin">#FFB399EB</color>
-    <color name="accentYanyinBg">#FF251E3B</color>
-    <color name="accentTools">#FF82B3C7</color>
-    <color name="accentToolsBg">#FF1B2B34</color>
-    <color name="accentFenfan">#FFF07C98</color>
-    <color name="accentFenfanBg">#FF341C25</color>
-    <color name="accentHanqi">#FF6EC48F</color>
-    <color name="accentHanqiBg">#FF183024</color>
+    <color name="accentYitu">#6DC1DE</color>
+    <color name="accentYituBg">#162F3D</color>
+    <color name="accentYiyou">#EE8C66</color>
+    <color name="accentYiyouBg">#342019</color>
+    <color name="accentGallery">#5BC59D</color>
+    <color name="accentGalleryBg">#153028</color>
+    <color name="accentYanyin">#B399EB</color>
+    <color name="accentYanyinBg">#261E3B</color>
+    <color name="accentTools">#82B5CA</color>
+    <color name="accentToolsBg">#1B2C36</color>
+    <color name="accentFenfan">#F07D99</color>
+    <color name="accentFenfanBg">#341D26</color>
+    <color name="accentHanqi">#6EC48F</color>
+    <color name="accentHanqiBg">#183024</color>
 
     <!-- Semantic -->
-    <color name="dangerColor">#FFFF767A</color>
-    <color name="dangerContainer">#FF381C20</color>
-    <color name="successColor">#FF52D19C</color>
-    <color name="footerPrimary">#FF7EB8CC</color>
-    <color name="footerCopyright">#FF707B88</color>
+    <color name="dangerColor">#FF767A</color>
+    <color name="dangerContainer">#381C20</color>
+    <color name="successColor">#52D19C</color>
+    <color name="footerPrimary">#7EB8CC</color>
+    <color name="footerCopyright">#707B88</color>
 
-    <!-- Legacy aliases -->
-    <color name="colorPrimary">#FF0C1015</color>
-    <color name="colorAccent">#FF64BBD9</color>
-    <color name="cardBackground">#FF141B23</color>
-    <color name="cardText">#FFF0EEE9</color>
-    <color name="sectionTitle">#FFF0EEE9</color>
-    <color name="drawerBackground">#FF141B23</color>
+    <!-- Legacy & Home aliases -->
+    <color name="colorPrimary">#0D1117</color>
+    <color name="colorAccent">#6DC1DE</color>
+    <color name="cardBackground">#151B25</color>
+    <color name="cardText">#EFF3F8</color>
+    <color name="sectionTitle">#EFF3F8</color>
+    <color name="drawerBackground">#151B25</color>
+    <color name="tilePhoto">#152633</color>
+    <color name="tileGame">#281D1A</color>
+    <color name="tileSound">#201B31</color>
+    <color name="tileFilm">#291A23</color>
+    <color name="sky">#0D1420</color>
+    <color name="skyInk">#F3F7FD</color>
+    <color name="skyButton">#550B121D</color>
+    <color name="skyClear">#000B121D</color>
+    <color name="skyVeil">#C80B121D</color>
 </resources>

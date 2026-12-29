@@ -12,6 +12,9 @@ val localProps = Properties().apply {
 fun signingProp(propKey: String, envKey: String): String? =
     (localProps.getProperty(propKey) ?: System.getenv(envKey))?.takeIf { it.isNotBlank() }
 
+// Gradle test workers on some Windows locales cannot load classes from non-ASCII paths.
+providers.gradleProperty("realmBuildDir").orNull?.let { layout.buildDirectory.set(file(it)) }
+
 android {
     namespace = "org.eang.realm"
     compileSdk = 36
@@ -20,8 +23,8 @@ android {
         applicationId = "org.eang.realm"
         minSdk = 23
         targetSdk = 35
-        versionCode = 330000
-        versionName = "3.3.0"
+        versionCode = 350000
+        versionName = "3.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

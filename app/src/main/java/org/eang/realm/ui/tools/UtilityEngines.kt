@@ -130,11 +130,11 @@ object TextCodecEngine {
 
     fun base64Encode(input: String): String {
         val bytes = input.toByteArray(Charsets.UTF_8)
-        return java.util.Base64.getEncoder().encodeToString(bytes)
+        return okio.ByteString.Companion.run { bytes.toByteString().base64() }
     }
 
     fun base64Decode(input: String): Result<String> = runCatching {
-        val bytes = java.util.Base64.getDecoder().decode(input.trim())
+        val bytes = okio.ByteString.Companion.run { requireNotNull(input.trim().decodeBase64()).toByteArray() }
         String(bytes, Charsets.UTF_8)
     }
 
@@ -186,9 +186,12 @@ object TextCodecEngine {
         val m = parts[1].toInt()
         val d = parts[2].toInt()
         require(m in 1..12 && d in 1..31) { "日期数值无效" }
-        return Calendar.getInstance().apply {
+        require(y in 1..9999) { "年份无效" }
+        return Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            isLenient = false
             clear()
             set(y, m - 1, d, 12, 0, 0)
+            require(runCatching { timeInMillis }.isSuccess) { "日期不存在" }
         }
     }
 }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Gentle top vignette for status bar & action buttons -->
+    <item>
+        <shape>
+            <gradient
+                android:angle="270"
+                android:startColor="#6E09111C"
+                android:centerColor="#1409111C"
+                android:centerY="0.34"
+                android:endColor="#0009111C" />
+        </shape>
+    </item>
+    <!-- Deep cinematic bottom scrim so white greeting & quote pop over any illustration -->
+    <item>
+        <shape>
+            <gradient
+                android:angle="90"
+                android:startColor="#E00B121D"
+                android:centerColor="#7A0B121D"
+                android:centerY="0.38"
+                android:endColor="#000B121D" />
+        </shape>
+    </item>
+</layer-list>

@@ -31,7 +31,7 @@
     </style>
 
     <style name="Widget.Realm.Chip" parent="Widget.Material3.Chip.Filter">
-        <item name="chipCornerRadius">12dp</item>
+        <item name="chipCornerRadius">999dp</item>
         <item name="chipStrokeColor">@color/surfaceStroke</item>
         <item name="chipStrokeWidth">1dp</item>
         <item name="chipBackgroundColor">@color/chip_bg_selector</item>

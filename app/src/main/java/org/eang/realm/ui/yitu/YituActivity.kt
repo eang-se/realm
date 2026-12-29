@@ -369,7 +369,7 @@ class YituActivity : AppCompatActivity() {
         val rv = view.findViewById<RecyclerView>(R.id.rvFavorites)
         val tvEmpty = view.findViewById<TextView>(R.id.tvFavEmpty)
 
-        var favs = PreferencesManager.getYituFavorites(this)
+        var favs = PreferencesManager.getYituFavorites(this).filter { !it.isR18 || PreferencesManager.isR18Unlocked(this) }
         tvEmpty.visibility = if (favs.isEmpty()) View.VISIBLE else View.GONE
         rv.visibility = if (favs.isEmpty()) View.GONE else View.VISIBLE
 
@@ -386,7 +386,7 @@ class YituActivity : AppCompatActivity() {
                     .setMessage("确定从收藏中移除该图片？")
                     .setPositiveButton("移除") { _, _ ->
                         PreferencesManager.removeYituFavorite(this, img.id)
-                        favs = PreferencesManager.getYituFavorites(this)
+                        favs = PreferencesManager.getYituFavorites(this).filter { !it.isR18 || PreferencesManager.isR18Unlocked(this) }
                         adapter.update(favs)
                         tvEmpty.visibility = if (favs.isEmpty()) View.VISIBLE else View.GONE
                         rv.visibility = if (favs.isEmpty()) View.GONE else View.VISIBLE

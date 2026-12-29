@@ -1,6 +1,7 @@
 package org.eang.realm.core.storage
 
 import android.content.Context
+import android.content.res.Configuration
 import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
 import org.eang.realm.data.model.BookmarkItem
@@ -40,7 +41,8 @@ object PreferencesManager {
 
     fun getThemeMode(context: Context): Int = prefs(context).getInt(KEY_THEME_MODE, THEME_LIGHT)
 
-    fun isNightMode(context: Context): Boolean = getThemeMode(context) == THEME_DARK
+    fun isNightMode(context: Context): Boolean =
+        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
     fun setThemeMode(context: Context, mode: Int) {
         prefs(context).edit().putInt(KEY_THEME_MODE, mode).apply()
@@ -114,6 +116,7 @@ object PreferencesManager {
                             sourceId = obj.optString("sourceId"),
                             sourceName = obj.optString("sourceName"),
                             imageUrl = obj.optString("imageUrl"),
+                            previewUrl = obj.optString("previewUrl", obj.optString("imageUrl")),
                             title = obj.optString("title"),
                             author = obj.optString("author"),
                             resolution = obj.optString("resolution"),
@@ -160,6 +163,7 @@ object PreferencesManager {
                     put("sourceId", img.sourceId)
                     put("sourceName", img.sourceName)
                     put("imageUrl", img.imageUrl)
+                    put("previewUrl", img.previewUrl)
                     put("title", img.title)
                     put("author", img.author)
                     put("resolution", img.resolution)
@@ -226,6 +230,7 @@ object PreferencesManager {
     fun removeCustomHanqiTool(context: Context, toolId: String) {
         val list = getCustomHanqiTools(context).filterNot { it.id == toolId }
         saveCustomHanqiTools(context, list)
+        if (toolId in getHanqiFavoriteIds(context)) toggleHanqiFavorite(context, toolId)
     }
 
     private fun saveCustomHanqiTools(context: Context, list: List<HanqiTool>) {

@@ -1,6 +1,9 @@
 package org.eang.realm.ui.hanqi
 
 import android.os.Bundle
+import android.content.Context
+import android.content.Intent
+import org.eang.realm.ui.main.Library
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
@@ -60,6 +63,19 @@ class HanqiActivity : AppCompatActivity() {
         setupSearch()
         setupRecycler()
         refreshList()
+        if (savedInstanceState == null && intent.getBooleanExtra("showPid", false)) showPixivPidDialog()
+    }
+
+    companion object {
+        fun launchTool(context: Context, tool: HanqiTool) {
+            when (tool.nativeRoute) {
+                HanqiRepository.ROUTE_NATIVE_UNIT -> ToolsActivity.open(context, ToolsActivity.TAB_UNIT)
+                HanqiRepository.ROUTE_NATIVE_RANDOM -> ToolsActivity.open(context, ToolsActivity.TAB_RANDOM)
+                HanqiRepository.ROUTE_NATIVE_PIXIV -> context.startActivity(
+                    Intent(context, HanqiActivity::class.java).putExtra("showPid", true))
+                else -> BrowserActivity.open(context, tool.url, tool.title)
+            }
+        }
     }
 
     private fun setupCategories() {
@@ -113,7 +129,7 @@ class HanqiActivity : AppCompatActivity() {
                 }
             }
         )
-        binding.rvTools.layoutManager = GridLayoutManager(this, 2)
+        binding.rvTools.layoutManager = GridLayoutManager(this, (resources.configuration.screenWidthDp / 175).coerceIn(2, 5))
         binding.rvTools.adapter = adapter
     }
 
@@ -136,12 +152,9 @@ class HanqiActivity : AppCompatActivity() {
     }
 
     private fun openTool(tool: HanqiTool) {
-        when (tool.nativeRoute) {
-            HanqiRepository.ROUTE_NATIVE_UNIT -> ToolsActivity.open(this, ToolsActivity.TAB_UNIT)
-            HanqiRepository.ROUTE_NATIVE_RANDOM -> ToolsActivity.open(this, ToolsActivity.TAB_RANDOM)
-            HanqiRepository.ROUTE_NATIVE_PIXIV -> showPixivPidDialog()
-            else -> BrowserActivity.open(this, tool.url, tool.title)
-        }
+        Library.record(this, "link_" + tool.id)
+        if (tool.nativeRoute == HanqiRepository.ROUTE_NATIVE_PIXIV) showPixivPidDialog()
+        else launchTool(this, tool)
     }
 
     private fun showPixivPidDialog() {
