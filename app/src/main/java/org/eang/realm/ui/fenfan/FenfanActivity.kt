@@ -175,13 +175,13 @@ class FenfanActivity : AppCompatActivity() {
         load(false, state?.getInt("position") ?: 0)
     }
 
-    override fun onSaveInstanceState(out: Bundle) {
-        super.onSaveInstanceState(out)
-        out.putInt("year", season.year)
-        out.putInt("quarter", season.quarter)
-        out.putInt("day", day)
-        out.putString("query", search.text.toString())
-        out.putInt("position", (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition().coerceAtLeast(0))
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("year", season.year)
+        outState.putInt("quarter", season.quarter)
+        outState.putInt("day", day)
+        outState.putString("query", search.text.toString())
+        outState.putInt("position", (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition().coerceAtLeast(0))
     }
 
     private fun pickSeason() {
@@ -315,7 +315,7 @@ class FenfanActivity : AppCompatActivity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = glass(18)
             clipToOutline = true
-            load(item.image) { error(R.drawable.ic_pillar_fenfan) }
+            load(item.image) { error(R.drawable.poster_waiting) }
         }, px(92), px(132))
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -397,7 +397,7 @@ class FenfanActivity : AppCompatActivity() {
             slot.text = listOf(item.weekday, item.time, item.episode).filter(String::isNotBlank).joinToString("  ·  ")
             tagLine.text = item.genre.ifBlank { item.debut }.replace("/", "  /  ")
             tagLine.isVisible = tagLine.text.isNotBlank()
-            image.load(item.image) { placeholder(R.drawable.ic_pillar_fenfan); error(R.drawable.ic_pillar_fenfan) }
+            image.load(item.image) { placeholder(R.drawable.poster_waiting); error(R.drawable.poster_waiting) }
             val saved = item.signature in following
             mark.setImageResource(if (saved) R.drawable.ic_vec_bookmark else R.drawable.ic_vec_bookmark_border)
             mark.contentDescription = (if (saved) "取消追番 " else "加入在追 ") + item.title

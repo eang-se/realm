@@ -1,0 +1,9 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient android:angle="315" android:startColor="#332FBEDC" android:endColor="#227F7EDB" />
+        </shape>
+    </item>
+    <item android:width="24dp" android:height="24dp" android:gravity="center"
+        android:drawable="@drawable/ic_pillar_fenfan" />
+</layer-list>

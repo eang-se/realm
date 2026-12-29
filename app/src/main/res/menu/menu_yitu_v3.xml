@@ -13,4 +13,9 @@
         android:title="图源"
         app:iconTint="@color/textColorPrimary"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_columns"
+        android:title="切换列数"
+        app:iconTint="@color/textColorPrimary"
+        app:showAsAction="always" />
 </menu>

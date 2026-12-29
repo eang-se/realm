@@ -41,7 +41,7 @@ object LegalRepository {
             val raw = NetworkClient.getString("$endpoint?t=${System.currentTimeMillis()}", client)
             val parsed = parseJson(raw, isRemoteSynced = true)
             val local = getLocalOrCached(context)
-            if (parsed.version <= local.version || JSONObject(raw).optJSONArray("sections")?.length() == 0)
+            if (parsed.version <= local.version)
                 return@runCatching local
             PreferencesManager.saveCachedLegalJson(context, raw)
             parsed
@@ -64,8 +64,8 @@ object LegalRepository {
         val sections = buildList {
             for (i in 0 until arr.length()) {
                 val s = arr.optJSONObject(i) ?: continue
-                val title = s.optString("title").trim()
-                val body = s.optString("body").trim()
+                val title = (s.opt("title") as? String)?.trim().orEmpty()
+                val body = (s.opt("body") as? String)?.trim().orEmpty()
                 if (title.isNotBlank() && body.isNotBlank()) {
                     add(
                         RealmLegalDocs.Section(
@@ -77,7 +77,8 @@ object LegalRepository {
                     )
                 }
             }
-        }.ifEmpty { RealmLegalDocs.sections }
+        }
+        require(sections.isNotEmpty() && sections.size == arr.length())
 
         return LegalDocumentBundle(
             version = version,

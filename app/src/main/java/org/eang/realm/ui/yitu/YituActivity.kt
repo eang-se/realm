@@ -69,6 +69,7 @@ class YituActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        spanCount = getSharedPreferences("gallery_display", MODE_PRIVATE).getInt("columns", 2).coerceIn(1, 2)
         SystemBarsHelper.setupEdgeToEdge(this)
         binding = ActivityYituBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -92,6 +93,7 @@ class YituActivity : AppCompatActivity() {
 
     private fun setupGallery() {
         feedAdapter = WaterfallAdapter(
+            columns = { spanCount },
             onOpen = { index ->
                 val list = viewModel.uiState.value.items
                 if (index in list.indices) {
@@ -117,6 +119,8 @@ class YituActivity : AppCompatActivity() {
 
         binding.rvGallery.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (!recyclerView.canScrollVertically(-1) || dy < -6) binding.fabRefresh.extend()
+                else if (dy > 6) binding.fabRefresh.shrink()
                 if (dy <= 0) return
                 val layoutMgr = recyclerView.layoutManager as? StaggeredGridLayoutManager ?: return
                 val lastPositions = layoutMgr.findLastVisibleItemPositions(null)
@@ -143,11 +147,8 @@ class YituActivity : AppCompatActivity() {
                 viewModel.uiState.collect { state ->
                     val src = state.selectedSource
                     val ch = state.selectedChannel
-                    binding.toolbar.subtitle = buildString {
-                        append(src.name)
-                        append(" · ${ch.label}")
-                        if (src.needsProxy) append(" · 需代理")
-                    }
+                    binding.fabRefresh.visibility = if (state.items.isEmpty()) View.GONE else View.VISIBLE
+                    binding.fabRefresh.isEnabled = !state.isRefreshing
                     binding.tvCategoryKey.text = "${ch.label} ▾"
 
                     syncSourceChips(state.sources, src.id)
@@ -404,9 +405,13 @@ class YituActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_yitu_v3, menu)
-        menu.add(0, 901, 0, "切换列数").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menu.add(0, 902, 0, "打开本地图库").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        updateColumnAction(menu.findItem(R.id.action_columns))
         return true
+    }
+
+    private fun updateColumnAction(item: MenuItem) {
+        item.title = if (spanCount == 2) "切换为单列" else "切换为双列"
+        item.setIcon(if (spanCount == 2) R.drawable.ic_gallery_single else R.drawable.ic_gallery_double)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
@@ -419,13 +424,15 @@ class YituActivity : AppCompatActivity() {
                 showFavoritesSheet()
                 true
             }
-            901 -> {
-                spanCount = if (spanCount == 2) 1 else 2
-                (binding.rvGallery.layoutManager as? StaggeredGridLayoutManager)?.spanCount = spanCount
-                true
-            }
-            902 -> {
-                startActivity(Intent(this, LocalGalleryActivity::class.java))
+            R.id.action_columns -> {
+                val grid = binding.rvGallery.layoutManager as StaggeredGridLayoutManager
+                val anchor = grid.findFirstVisibleItemPositions(null).filter { it >= 0 }.minOrNull()
+                spanCount = 3 - spanCount
+                grid.spanCount = spanCount
+                feedAdapter.notifyItemRangeChanged(0, feedAdapter.itemCount)
+                anchor?.let { grid.scrollToPositionWithOffset(it, 0) }
+                updateColumnAction(item)
+                getSharedPreferences("gallery_display", MODE_PRIVATE).edit().putInt("columns", spanCount).apply()
                 true
             }
             else -> super.onOptionsItemSelected(item)
@@ -433,6 +440,7 @@ class YituActivity : AppCompatActivity() {
     }
 
     private class WaterfallAdapter(
+        private val columns: () -> Int,
         private val onOpen: (Int) -> Unit,
         private val onFavorite: (YituImage) -> Unit,
         private val onSave: (YituImage) -> Unit
@@ -442,9 +450,25 @@ class YituActivity : AppCompatActivity() {
         private var favUrls: Set<String> = emptySet()
 
         fun submit(newItems: List<YituImage>, favs: Set<String>) {
+            val previous = items
+            val oldFavorites = favUrls
             items = newItems
             favUrls = favs
-            notifyDataSetChanged()
+            if (previous != newItems) {
+                if (newItems.size > previous.size && newItems.subList(0, previous.size) == previous) {
+                    notifyItemRangeInserted(previous.size, newItems.size - previous.size)
+                } else {
+                    notifyDataSetChanged()
+                    return
+                }
+            }
+            if (oldFavorites != favs) {
+                previous.forEachIndexed { index, item ->
+                    if ((item.imageUrl in oldFavorites) != (item.imageUrl in favs)) {
+                        notifyItemChanged(index, "favorite")
+                    }
+                }
+            }
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -458,11 +482,15 @@ class YituActivity : AppCompatActivity() {
             val ctx = holder.itemView.context
             val dp = ctx.resources.displayMetrics.density
 
+            val single = columns() == 1
+            val widthDp = (ctx.resources.configuration.screenWidthDp - 24f) / columns()
             val targetHeightDp = when {
                 item.width > 0 && item.height > 0 -> {
                     val ratio = item.height.toFloat() / item.width.toFloat()
-                    (185f * ratio).coerceIn(132f, 290f)
+                    if (single) (widthDp * ratio).coerceIn(166f, 460f)
+                    else (widthDp * ratio).coerceIn(132f, 290f)
                 }
+                single -> widthDp.coerceIn(200f, 360f)
                 position % 3 == 0 -> 235f
                 position % 3 == 1 -> 180f
                 else -> 210f
@@ -487,6 +515,27 @@ class YituActivity : AppCompatActivity() {
                 holder.tvResPill.visibility = View.GONE
             }
 
+            bindFavorite(holder, item)
+
+            holder.itemView.setOnClickListener {
+                val pos = holder.bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) onOpen(pos)
+            }
+            holder.btnFav.setOnClickListener { onFavorite(item) }
+            holder.btnSave.setOnClickListener { onSave(item) }
+        }
+
+        override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
+            if (payloads.isNotEmpty() && payloads.all { it == "favorite" }) {
+                bindFavorite(holder, items[position])
+            } else {
+                onBindViewHolder(holder, position)
+            }
+        }
+
+        private fun bindFavorite(holder: Holder, item: YituImage) {
+            val ctx = holder.itemView.context
+            holder.btnFav.contentDescription = if (item.imageUrl in favUrls) "取消收藏" else "收藏"
             val isFav = item.imageUrl in favUrls
             holder.btnFav.setImageResource(
                 if (isFav) R.drawable.ic_vec_favorite else R.drawable.ic_vec_favorite_border
@@ -497,13 +546,6 @@ class YituActivity : AppCompatActivity() {
                     if (isFav) R.color.dangerColor else R.color.textColorSecondary
                 )
             )
-
-            holder.itemView.setOnClickListener {
-                val pos = holder.bindingAdapterPosition
-                if (pos != RecyclerView.NO_POSITION) onOpen(pos)
-            }
-            holder.btnFav.setOnClickListener { onFavorite(item) }
-            holder.btnSave.setOnClickListener { onSave(item) }
         }
 
         override fun getItemCount(): Int = items.size
