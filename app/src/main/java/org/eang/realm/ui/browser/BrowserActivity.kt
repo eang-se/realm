@@ -29,7 +29,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.google.android.material.bottomsheet.BottomSheetDialog
+import org.eang.realm.core.ui.GlassSheet
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -305,7 +305,7 @@ open class BrowserActivity : AppCompatActivity() {
     }
 
     private fun showCompassSheet() {
-        val dialog = BottomSheetDialog(this)
+        val dialog = GlassSheet(this)
         val view = layoutInflater.inflate(R.layout.sheet_browser_compass, null)
 
         val currentTitle = binding.webView.title.orEmpty().ifBlank { binding.toolbar.title?.toString().orEmpty() }

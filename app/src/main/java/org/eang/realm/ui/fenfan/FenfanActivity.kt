@@ -1,513 +1,415 @@
 package org.eang.realm.ui.fenfan
 
-import android.content.Intent
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
 import android.os.Bundle
-import android.view.Gravity
-import android.view.KeyEvent
-import android.view.Menu
-import android.view.MenuItem
-import android.view.View
-import android.view.ViewGroup
+import android.text.TextUtils
+import android.view.*
 import android.view.inputmethod.EditorInfo
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
-import android.widget.Toast
+import android.view.inputmethod.InputMethodManager
+import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import androidx.activity.addCallback
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import coil.load
-import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.card.MaterialCardView
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.eang.realm.R
-import org.eang.realm.core.ui.SystemBarsHelper
-import org.eang.realm.data.model.AnimeCard
-import org.eang.realm.data.repository.AgeHomeData
-import org.eang.realm.data.repository.FenfanRepository
-import org.eang.realm.ui.browser.BrowserActivity
+import org.eang.realm.core.ui.*
+import org.eang.realm.data.repository.*
 import java.util.Calendar
 
-/**
- * Native AGE Anime client (replaces simple WebView shell):
- * - Native search bar
- * - Native Mon..Sun weekly broadcast schedule
- * - Native 3-column anime poster grid -> AnimeDetailActivity -> AnimePlayerActivity
- */
 class FenfanActivity : AppCompatActivity() {
+    private val repo by lazy { FenfanRepository(cacheDir.resolve("premieres")) }
+    private val prefs by lazy { getSharedPreferences("premieres", MODE_PRIVATE) }
+    private val current = Season.current()
+    private val today = (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1
+    private val adapter = Shows()
+    private var season = current
+    private var day = today
+    private var job: Job? = null
+    private var schedule: Schedule? = null
+    private var failed = false
+    private lateinit var seasonButton: TextView
+    private lateinit var search: EditText
+    private lateinit var days: LinearLayout
+    private lateinit var modes: LinearLayout
+    private lateinit var subtitle: TextView
+    private lateinit var list: RecyclerView
+    private lateinit var status: TextView
+    private lateinit var refresh: SwipeRefreshLayout
+    private val following get() = prefs.getStringSet(season.key, emptySet()).orEmpty()
+    private val labels = linkedMapOf(-1 to "整季", -2 to "在追", 1 to "周一", 2 to "周二", 3 to "周三",
+        4 to "周四", 5 to "周五", 6 to "周六", 7 to "周日", 0 to "网络")
 
-    private val repo = FenfanRepository()
-    private var ageBaseUrl = FenfanRepository.DEFAULT_AGE_URL
-    private var homeData: AgeHomeData? = null
-    private var selectedDay = currentWeekday1To7()
-    private var isSearchMode = false
+    private fun line() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+    private fun label(value: String, size: Float, bold: Boolean = false) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(getColor(if (bold) R.color.textColorPrimary else R.color.textColorSecondary))
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+    }
+    private fun icon(res: Int, desc: String, click: () -> Unit) = ImageButton(this).apply {
+        contentDescription = desc
+        setImageResource(res)
+        setColorFilter(getColor(R.color.brandPrimary))
+        setBackgroundResource(android.R.drawable.list_selector_background)
+        setOnClickListener { click() }
+        layoutParams = LinearLayout.LayoutParams(px(48), px(48))
+    }
 
-    private lateinit var etSearch: EditText
-    private lateinit var swipeRefresh: SwipeRefreshLayout
-    private lateinit var weekStrip: HorizontalScrollView
-    private lateinit var weekChipGroup: ChipGroup
-    private lateinit var weekListContainer: LinearLayout
-    private lateinit var tvSectionHeader: TextView
-    private lateinit var rvAnime: RecyclerView
-    private lateinit var progress: ProgressBar
-    private lateinit var tvEmpty: TextView
-    private lateinit var adapter: AnimePosterAdapter
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
         SystemBarsHelper.setupEdgeToEdge(this)
-
-        val dp = resources.displayMetrics.density
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ContextCompat.getColor(this@FenfanActivity, R.color.surfacePage))
+        if (state != null) {
+            season = Season(state.getInt("year"), state.getInt("quarter"))
+            day = state.getInt("day")
         }
-
-        val appBar = AppBarLayout(this).apply {
-            setBackgroundColor(ContextCompat.getColor(this@FenfanActivity, R.color.surfaceCard))
-            elevation = 0f
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        setContentView(root)
+        SystemBarsHelper.applyTopBarInsets(root)
+        val bar = line()
+        bar.addView(icon(R.drawable.ic_vec_arrow_back, "返回") { finish() })
+        bar.addView(label("新番表", 22f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        seasonButton = label("", 14f, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(px(14), 0, px(14), 0)
+            glassTap()
+            setOnClickListener { pickSeason() }
         }
-        val toolbar = MaterialToolbar(this).apply {
-            title = "纷繁 · AGE 番剧"
-            setTitleTextColor(ContextCompat.getColor(this@FenfanActivity, R.color.textColorPrimary))
-            setNavigationIcon(R.drawable.ic_vec_arrow_back)
-            setNavigationIconTint(ContextCompat.getColor(this@FenfanActivity, R.color.textColorPrimary))
-            setNavigationOnClickListener { finish() }
-        }
-        setSupportActionBar(toolbar)
-        appBar.addView(toolbar)
-
-        // Native Search Row
-        val searchWrap = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding((14 * dp).toInt(), (4 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
-        }
-        etSearch = EditText(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, (42 * dp).toInt(), 1f)
-            hint = "搜索番剧名称（如 进击的巨人、孤独摇滚）…"
-            textSize = 13.5f
+        bar.addView(seasonButton, -2, px(44))
+        bar.addView(icon(R.drawable.ic_vec_refresh, "更新番表") { load(true) })
+        root.addView(bar, -1, px(64))
+        val entry = line().apply { background = glass(18) }
+        val clear = icon(R.drawable.ic_vec_close, "清空搜索") { search.text.clear() }
+        search = EditText(this).apply {
+            background = null
+            textSize = 15f
+            hint = "搜本季片名、题材、声优"
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setTextColor(ContextCompat.getColor(this@FenfanActivity, R.color.textColorPrimary))
-            setHintTextColor(ContextCompat.getColor(this@FenfanActivity, R.color.textColorSecondary))
-            setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0)
-            background = GradientDrawable().apply {
-                cornerRadius = 14 * dp
-                setColor(ContextCompat.getColor(this@FenfanActivity, R.color.surfaceCardVariant))
+            setPadding(px(16), 0, 0, 0)
+            setText(state?.getString("query").orEmpty())
+            clear.isVisible = text.isNotEmpty()
+            doAfterTextChanged {
+                clear.isVisible = !it.isNullOrEmpty()
+                render()
             }
-            setOnEditorActionListener { _, actionId, event ->
-                if (actionId == EditorInfo.IME_ACTION_SEARCH || event?.keyCode == KeyEvent.KEYCODE_ENTER) {
-                    runSearch(text.toString())
-                    true
-                } else false
-            }
-        }
-        val btnSearch = TextView(this).apply {
-            text = "搜索"
-            textSize = 13.5f
-            paint.isFakeBoldText = true
-            setTextColor(ContextCompat.getColor(this@FenfanActivity, R.color.brandPrimary))
-            setPadding((12 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt())
-            setOnClickListener { runSearch(etSearch.text.toString()) }
-        }
-        searchWrap.addView(etSearch)
-        searchWrap.addView(btnSearch)
-        appBar.addView(searchWrap)
-        root.addView(appBar)
-
-        swipeRefresh = SwipeRefreshLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-            setColorSchemeResources(R.color.accentFenfan)
-            setOnRefreshListener {
-                if (isSearchMode) runSearch(etSearch.text.toString()) else loadHome()
+            setOnEditorActionListener { _, _, _ ->
+                getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+                clearFocus()
+                true
             }
         }
-
-        val scrollContent = androidx.core.widget.NestedScrollView(this).apply {
-            isFillViewport = true
-        }
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (24 * dp).toInt())
-        }
-
-        // Weekly Broadcast Tabs
-        weekStrip = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-        }
-        weekChipGroup = ChipGroup(this).apply {
-            isSingleSelection = true
-            isSelectionRequired = true
-            isSingleLine = true
-        }
-        val dayLabels = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
-        dayLabels.forEachIndexed { i, label ->
-            val day = i + 1
-            val chip = Chip(this).apply {
-                id = View.generateViewId()
-                text = label
-                isCheckable = true
-                isCheckedIconVisible = false
-                isChecked = day == selectedDay
-                setOnClickListener {
-                    selectedDay = day
-                    renderWeeklyDay()
-                }
-            }
-            weekChipGroup.addView(chip)
-        }
-        weekStrip.addView(weekChipGroup)
-        body.addView(weekStrip)
-
-        val weekCard = MaterialCardView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = (6 * dp).toInt()
-                bottomMargin = (14 * dp).toInt()
-            }
-            radius = 18 * dp
-            cardElevation = 0f
-            setCardBackgroundColor(ContextCompat.getColor(this@FenfanActivity, R.color.surfaceCard))
-            strokeColor = ContextCompat.getColor(this@FenfanActivity, R.color.surfaceStroke)
-            strokeWidth = (1 * dp).toInt()
-        }
-        weekListContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = (12 * dp).toInt()
-            setPadding(p, (6 * dp).toInt(), p, (6 * dp).toInt())
-        }
-        weekCard.addView(weekListContainer)
-        body.addView(weekCard)
-
-        // Section Header (Recent / Search Results)
-        val headerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding((2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt(), (8 * dp).toInt())
-        }
-        tvSectionHeader = TextView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            text = "最新更新"
-            textSize = 15f
-            paint.isFakeBoldText = true
-            setTextColor(ContextCompat.getColor(this@FenfanActivity, R.color.textColorPrimary))
-        }
-        val tvReset = TextView(this).apply {
-            text = "回到首页"
-            textSize = 12.5f
-            setTextColor(ContextCompat.getColor(this@FenfanActivity, R.color.brandPrimary))
-            setOnClickListener {
-                etSearch.text.clear()
-                isSearchMode = false
-                weekStrip.visibility = View.VISIBLE
-                weekCard.visibility = View.VISIBLE
-                tvSectionHeader.text = "最新更新"
-                homeData?.let { adapter.submit(it.recentAnime) } ?: loadHome()
-            }
-        }
-        headerRow.addView(tvSectionHeader)
-        headerRow.addView(tvReset)
-        body.addView(headerRow)
-
-        progress = ProgressBar(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = (24 * dp).toInt()
-            }
-        }
-        body.addView(progress)
-
-        tvEmpty = TextView(this).apply {
-            gravity = Gravity.CENTER
-            textSize = 13.5f
-            setTextColor(ContextCompat.getColor(this@FenfanActivity, R.color.textColorSecondary))
-            setPadding(0, (24 * dp).toInt(), 0, (24 * dp).toInt())
-            visibility = View.GONE
-        }
-        body.addView(tvEmpty)
-
-        rvAnime = RecyclerView(this).apply {
-            isNestedScrollingEnabled = false
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-        adapter = AnimePosterAdapter { card ->
-            AnimeDetailActivity.open(this, card.id, card.title, card.coverUrl, ageBaseUrl)
-        }
-        rvAnime.layoutManager = GridLayoutManager(this, 3)
-        rvAnime.adapter = adapter
-        body.addView(rvAnime)
-
-        scrollContent.addView(body)
-        swipeRefresh.addView(scrollContent)
-        root.addView(swipeRefresh)
-        setContentView(root)
-
-        SystemBarsHelper.applyTopBarInsets(appBar)
-        SystemBarsHelper.applyBottomInsetsPadding(body)
-
-        loadHome()
-    }
-
-    private fun loadHome() {
-        progress.visibility = View.VISIBLE
-        tvEmpty.visibility = View.GONE
-        lifecycleScope.launch {
-            val notice = repo.fetchNotice()
-            ageBaseUrl = notice.ageMainUrl
-            if (notice.announcement.isNotBlank()) {
-                Toast.makeText(this@FenfanActivity, notice.announcement, Toast.LENGTH_SHORT).show()
-            }
-            runCatching { repo.fetchHome(ageBaseUrl) }
-                .onSuccess { data ->
-                    homeData = data
-                    progress.visibility = View.GONE
-                    swipeRefresh.isRefreshing = false
-                    renderWeeklyDay()
-                    adapter.submit(data.recentAnime)
-                    tvEmpty.visibility = if (data.recentAnime.isEmpty()) View.VISIBLE else View.GONE
-                    tvEmpty.text = "暂未解析到番剧列表，可点击右上角切换网页模式"
-                }
-                .onFailure { err ->
-                    progress.visibility = View.GONE
-                    swipeRefresh.isRefreshing = false
-                    tvEmpty.visibility = View.VISIBLE
-                    tvEmpty.text = "AGE 动漫连接失败：${err.message}\n可下拉重试或从右上角打开网页版"
-                }
-        }
-    }
-
-    private fun runSearch(rawQuery: String) {
-        val q = rawQuery.trim()
-        if (q.isEmpty()) {
-            isSearchMode = false
-            tvSectionHeader.text = "最新更新"
-            homeData?.let { adapter.submit(it.recentAnime) }
-            return
-        }
-        isSearchMode = true
-        tvSectionHeader.text = "搜索结果：$q"
-        progress.visibility = View.VISIBLE
-        tvEmpty.visibility = View.GONE
-        lifecycleScope.launch {
-            runCatching { repo.searchAnime(q, ageBaseUrl) }
-                .onSuccess { list ->
-                    progress.visibility = View.GONE
-                    swipeRefresh.isRefreshing = false
-                    adapter.submit(list)
-                    tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-                    tvEmpty.text = "未找到「$q」相关番剧"
-                }
-                .onFailure { err ->
-                    progress.visibility = View.GONE
-                    swipeRefresh.isRefreshing = false
-                    tvEmpty.visibility = View.VISIBLE
-                    tvEmpty.text = "搜索失败：${err.message}"
-                }
-        }
-    }
-
-    private fun renderWeeklyDay() {
-        weekListContainer.removeAllViews()
-        val list = homeData?.weeklySchedule?.get(selectedDay).orEmpty()
-        val dp = resources.displayMetrics.density
-        if (list.isEmpty()) {
-            weekListContainer.addView(TextView(this).apply {
-                text = "当日暂无新番放送"
-                textSize = 12.5f
-                setTextColor(ContextCompat.getColor(this@FenfanActivity, R.color.textColorSecondary))
-                setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
-            })
-            return
-        }
-        list.take(8).forEachIndexed { idx, item ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding((4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt())
-                setOnClickListener {
-                    AnimeDetailActivity.open(this@FenfanActivity, item.id, item.title, item.coverUrl, ageBaseUrl)
-                }
-            }
-            val tvName = TextView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                text = item.title
-                textSize = 13.5f
+        entry.addView(search, LinearLayout.LayoutParams(0, px(48), 1f))
+        entry.addView(clear)
+        root.addView(entry, LinearLayout.LayoutParams(-1, -2).apply { setMargins(px(16), px(4), px(16), px(10)) })
+        days = line().apply { setPadding(px(12), 0, px(12), 0) }
+        modes = line().apply { background = glass(24, true); setPadding(px(4), px(4), px(4), px(4)) }
+        root.addView(days, -1, px(46))
+        fun choice(parent: LinearLayout, key: Int, name: String) {
+            val tab = label(name, if (parent === modes) 14f else 13f, true).apply {
+                gravity = Gravity.CENTER
+                tag = key
+                isFocusable = true
                 maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setTextColor(ContextCompat.getColor(this@FenfanActivity, R.color.textColorPrimary))
+                setOnClickListener {
+                    day = if (key == -3) today else key
+                    getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+                    search.clearFocus()
+                    if (search.text.isNotEmpty()) search.text.clear() else render()
+                    list.revealSoftly()
+                }
             }
-            val tvEp = TextView(this).apply {
-                text = item.badge
-                textSize = 11.5f
-                setTextColor(ContextCompat.getColor(this@FenfanActivity, R.color.accentFenfan))
-                setPadding((8 * dp).toInt(), 0, 0, 0)
+            parent.addView(tab, LinearLayout.LayoutParams(0, -1, 1f).apply {
+                marginStart = px(2)
+                marginEnd = px(2)
+            })
+        }
+        for (index in 1..7) choice(days, index, if (index == today && season == current) "今天" else labels.getValue(index))
+        choice(modes, -3, "本周")
+        choice(modes, -1, "整季")
+        choice(modes, -2, "在追")
+        choice(modes, 0, "网络")
+        subtitle = label("", 12.5f).apply { setPadding(px(20), px(12), px(18), px(10)) }
+        root.addView(subtitle)
+        list = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(this@FenfanActivity)
+            adapter = this@FenfanActivity.adapter
+            setPadding(px(16), 0, px(16), px(12))
+            clipToPadding = false
+        }
+        refresh = SwipeRefreshLayout(this).apply {
+            addView(list)
+            setColorSchemeColors(getColor(R.color.brandPrimary))
+            setOnRefreshListener { load(true) }
+        }
+        status = label("", 15f).apply {
+            gravity = Gravity.CENTER
+            setLineSpacing(px(6).toFloat(), 1f)
+            setOnClickListener {
+                if (failed) load(true) else {
+                    day = -1
+                    search.text.clear()
+                    render()
+                }
             }
-            row.addView(tvName)
-            row.addView(tvEp)
-            weekListContainer.addView(row)
-            if (idx < minOf(7, list.lastIndex)) {
-                weekListContainer.addView(View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt())
-                    setBackgroundColor(ContextCompat.getColor(this@FenfanActivity, R.color.dividerColor))
+        }
+        val frame = FrameLayout(this).apply { addView(refresh); addView(status) }
+        root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(modes, LinearLayout.LayoutParams(-1, px(54)).apply {
+            setMargins(px(16), px(5), px(16), px(8))
+        })
+        SystemBarsHelper.applyBottomInsetsMargin(modes)
+        onBackPressedDispatcher.addCallback(this) {
+            if (search.text.isNotEmpty()) {
+                search.text.clear()
+                search.clearFocus()
+            } else finish()
+        }
+        load(false, state?.getInt("position") ?: 0)
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putInt("year", season.year)
+        out.putInt("quarter", season.quarter)
+        out.putInt("day", day)
+        out.putString("query", search.text.toString())
+        out.putInt("position", (list.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition().coerceAtLeast(0))
+    }
+
+    private fun pickSeason() {
+        val dialog = GlassSheet(this)
+        val options = (1 downTo -11).map { current.shift(it) }.groupBy { it.year }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(18), px(20), px(18), px(26))
+        }
+        column.addView(label("选择季度", 20f, true))
+        options.forEach { (year, quarters) ->
+            column.addView(label("$year 年", 14f, true).apply { setPadding(px(4), px(16), 0, px(6)) })
+            val row = line()
+            column.addView(row, -1, px(56))
+            for (q in 0..3) {
+                val option = quarters.firstOrNull { it.quarter == q }
+                val choice = label("${1 + q * 3} 月", 14f, true).apply {
+                    gravity = Gravity.CENTER
+                    if (option == null) visibility = View.INVISIBLE
+                    else {
+                        if (option == current) append("\n当季")
+                        if (option == current.shift(1)) append("\n下季")
+                        glassTap(16)
+                        isSelected = season == option
+                        if (isSelected) {
+                            background = glass(16).apply { setColor(getColor(R.color.brandPrimary)) }
+                            setTextColor(getColor(R.color.brandOnPrimary))
+                        }
+                        setOnClickListener {
+                            dialog.dismiss()
+                            if (season != option) {
+                                season = option
+                                schedule = null
+                                day = if (season == current) today else -1
+                                search.text.clear()
+                                load(false)
+                            }
+                        }
+                    }
+                }
+                row.addView(choice, LinearLayout.LayoutParams(0, -1, 1f).apply {
+                    marginStart = px(3); marginEnd = px(3)
                 })
             }
         }
+        dialog.setContentView(androidx.core.widget.NestedScrollView(this).apply { addView(column) })
+        dialog.show()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, 801, 0, "网页模式与站点").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == 801) {
-            val sites = repo.getQuickSites(ageBaseUrl)
-            MaterialAlertDialogBuilder(this)
-                .setTitle("延伸动漫站点")
-                .setItems(sites.map { "${it.title} · ${it.subtitle}" }.toTypedArray()) { _, which ->
-                    val s = sites[which]
-                    BrowserActivity.open(this, s.url, s.title)
-                }
-                .show()
-            return true
-        }
-        return super.onOptionsItemSelected(item)
-    }
-
-    private fun currentWeekday1To7(): Int {
-        return when (Calendar.getInstance().get(Calendar.DAY_OF_WEEK)) {
-            Calendar.MONDAY -> 1
-            Calendar.TUESDAY -> 2
-            Calendar.WEDNESDAY -> 3
-            Calendar.THURSDAY -> 4
-            Calendar.FRIDAY -> 5
-            Calendar.SATURDAY -> 6
-            else -> 7
+    private fun load(force: Boolean, position: Int = 0) {
+        job?.cancel()
+        failed = false
+        seasonButton.text = "${season.label}  ▾"
+        refresh.isRefreshing = true
+        render(false)
+        job = lifecycleScope.launch {
+            try {
+                schedule = repo.load(season, force)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                failed = true
+            }
+            refresh.isRefreshing = false
+            render(!force)
+            if (position > 0) list.scrollToPosition(position)
+            list.revealSoftly()
         }
     }
 
-    private class AnimePosterAdapter(
-        private val onClick: (AnimeCard) -> Unit
-    ) : RecyclerView.Adapter<AnimePosterAdapter.Holder>() {
-
-        private var items: List<AnimeCard> = emptyList()
-
-        fun submit(list: List<AnimeCard>) {
-            items = list
-            notifyDataSetChanged()
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val ctx = parent.context
-            val dp = ctx.resources.displayMetrics.density
-            val card = MaterialCardView(ctx).apply {
-                layoutParams = ViewGroup.MarginLayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    val m = (4 * dp).toInt()
-                    setMargins(m, m, m, (8 * dp).toInt())
+    private fun render(reset: Boolean = true) {
+        val query = search.text.toString().trim()
+        val selected = if (query.isBlank()) day else -1
+        val weekly = selected in 1..7
+        days.isVisible = weekly
+        for (parent in listOf(days, modes)) {
+            for (i in 0 until parent.childCount) {
+                val chip = parent.getChildAt(i) as TextView
+                val key = chip.tag as Int
+                if (parent === days) {
+                    chip.text = if (key == today && season == current) "今天" else labels[key]
+                } else if (key == -3) {
+                    chip.text = if (season == current) "本周" else "按周"
                 }
-                radius = 14 * dp
-                cardElevation = 0f
-                setCardBackgroundColor(ContextCompat.getColor(ctx, R.color.surfaceCard))
-                strokeColor = ContextCompat.getColor(ctx, R.color.surfaceStroke)
-                strokeWidth = (1 * dp).toInt()
+                chip.isSelected = key == selected || (key == -3 && weekly)
+                chip.background = if (chip.isSelected) glass(18).apply { setColor(getColor(R.color.brandPrimary)) }
+                    else if (parent === days) glass(18) else null
+                chip.setTextColor(getColor(if (chip.isSelected) R.color.brandOnPrimary else R.color.textColorPrimary))
             }
-            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-            val coverWrap = FrameLayout(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    (144 * dp).toInt()
-                )
-            }
-            val iv = ImageView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                )
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(ContextCompat.getColor(ctx, R.color.imagePlaceholder))
-            }
-            val tvBadge = TextView(ctx).apply {
-                textSize = 10f
-                setTextColor(0xFFFFFFFF.toInt())
-                setPadding((6 * dp).toInt(), (2 * dp).toInt(), (6 * dp).toInt(), (2 * dp).toInt())
-                background = GradientDrawable().apply {
-                    cornerRadius = 8 * dp
-                    setColor(0xB3000000.toInt())
-                }
-                layoutParams = FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM or Gravity.END
-                ).apply {
-                    marginEnd = (6 * dp).toInt()
-                    bottomMargin = (6 * dp).toInt()
-                }
-            }
-            coverWrap.addView(iv)
-            coverWrap.addView(tvBadge)
-
-            val tvTitle = TextView(ctx).apply {
-                textSize = 12.5f
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setTextColor(ContextCompat.getColor(ctx, R.color.textColorPrimary))
-                val p = (8 * dp).toInt()
-                setPadding(p, (6 * dp).toInt(), p, (8 * dp).toInt())
-            }
-            col.addView(coverWrap)
-            col.addView(tvTitle)
-            card.addView(col)
-            return Holder(card, iv, tvBadge, tvTitle)
         }
-
-        override fun onBindViewHolder(holder: Holder, position: Int) {
-            val item = items[position]
-            holder.tvTitle.text = item.title
-            if (item.badge.isNotBlank()) {
-                holder.tvBadge.visibility = View.VISIBLE
-                holder.tvBadge.text = item.badge
-            } else {
-                holder.tvBadge.visibility = View.GONE
+        val stars = following
+        adapter.items = schedule?.entries.orEmpty().filter {
+            when (selected) {
+                -1 -> it.matches(query)
+                -2 -> it.signature in stars
+                else -> it.day == selected
             }
-            if (item.coverUrl.isNotBlank()) {
-                holder.iv.load(item.coverUrl) { crossfade(180) }
-            } else {
-                holder.iv.setImageDrawable(null)
-            }
-            holder.itemView.setOnClickListener { onClick(item) }
         }
+        adapter.notifyDataSetChanged()
+        if (reset) list.scrollToPosition(0)
+        val source = when {
+            schedule?.stale == true || failed -> "离线"
+            schedule?.cached == true -> "已缓存"
+            else -> ""
+        }
+        subtitle.text = listOf("长门番堂", source, if (schedule == null) "" else "${adapter.itemCount} 部", if (selected == today && season == current) "今天 · ${labels[today]}" else "")
+            .filter(String::isNotBlank).joinToString("  ·  ")
+        status.isVisible = adapter.itemCount == 0
+        status.text = when {
+            failed && season == current.shift(1) -> "下季番表暂不可用\n点击重试，或切换季度"
+            failed -> "未能获取这一季的番表\n点击重试"
+            schedule == null -> "正在整理本季番表…"
+            query.isNotBlank() -> "没有找到相关作品\n查看整季"
+            day == -2 -> "本季还没有标记在追的作品\n浏览整季"
+            else -> "这一天暂无排期\n查看整季"
+        }
+    }
 
-        override fun getItemCount(): Int = items.size
+    private fun detail(item: Premiere) {
+        val dialog = GlassSheet(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(22), px(14), px(22), px(28))
+        }
+        content.addView(View(this).apply {
+            background = glass(2).apply { setColor(getColor(R.color.textColorSecondary)) }
+            alpha = .35f
+        }, LinearLayout.LayoutParams(px(34), px(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = px(18) })
+        val hero = line()
+        hero.addView(ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = glass(18)
+            clipToOutline = true
+            load(item.image) { error(R.drawable.ic_pillar_fenfan) }
+        }, px(92), px(132))
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(16), 0, 0, 0)
+            addView(label(item.title, 19f, true).apply { setTextIsSelectable(true) })
+            if (item.original.isNotBlank()) addView(label(item.original, 13f).apply { setPadding(0, px(4), 0, px(6)) })
+            addView(label(item.genre.replace("/", " · "), 13f))
+        }
+        hero.addView(column, LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(hero)
+        val scheduleLine = listOf(item.weekday, item.time, item.episode).filter(String::isNotBlank).joinToString("  ·  ")
+        content.addView(label(scheduleLine, 16f, true).apply {
+            setTextColor(getColor(R.color.brandPrimary))
+            setPadding(0, px(16), 0, px(5))
+        })
+        if (item.debut.isNotBlank()) content.addView(label("首播  ·  ${item.debut}", 14f))
+        fun section(name: String, text: String) {
+            if (text.isBlank()) return
+            content.addView(label(name, 15f, true).apply { setPadding(0, px(18), 0, px(5)) })
+            content.addView(label(text, 14f).apply {
+                setTextIsSelectable(true)
+                setLineSpacing(px(4).toFloat(), 1.12f)
+            })
+        }
+        section("制作", item.staff)
+        section("声优", item.cast)
+        content.addView(label("长门番堂  ·  时间按原表标注", 12f).apply { setPadding(0, px(14), 0, px(14)) })
+        content.addView(label(if (item.signature in following) "取消追番" else "加入在追", 15f, true).apply {
+            gravity = Gravity.CENTER
+            background = glass(18).apply { setColor(getColor(R.color.brandPrimary)) }
+            setTextColor(getColor(R.color.brandOnPrimary))
+            setOnClickListener { toggle(item); dialog.dismiss() }
+        }, -1, px(50))
+        dialog.setContentView(androidx.core.widget.NestedScrollView(this).apply { addView(content) })
+        dialog.show()
+    }
 
-        class Holder(
-            v: View,
-            val iv: ImageView,
-            val tvBadge: TextView,
-            val tvTitle: TextView
-        ) : RecyclerView.ViewHolder(v)
+    private fun toggle(item: Premiere) {
+        val set = following.toMutableSet()
+        if (!set.add(item.signature)) set.remove(item.signature)
+        prefs.edit().putStringSet(season.key, set).apply()
+        render(false)
+    }
+
+    private inner class Row(val host: LinearLayout) : RecyclerView.ViewHolder(host) {
+        val image = ImageView(this@FenfanActivity).apply {
+            background = glass(14)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+        }
+        val title = label("", 16f, true).apply {
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val slot = label("", 13f, true).apply { setTextColor(getColor(R.color.brandPrimary)) }
+        val tagLine = label("", 12f)
+        val mark = icon(R.drawable.ic_vec_bookmark_border, "加入在追") {
+            itemsAt(bindingAdapterPosition)?.let { toggle(it) }
+        }
+        private fun itemsAt(position: Int) = this@FenfanActivity.adapter.items.getOrNull(position)
+        init {
+            host.setPadding(px(10), px(10), px(4), px(10))
+            host.glassTap()
+            host.addView(image, px(78), px(106))
+            val copy = LinearLayout(this@FenfanActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(12), 0, 0, 0)
+                addView(slot)
+                title.setPadding(0, px(6), 0, px(6))
+                addView(title)
+                addView(tagLine)
+            }
+            host.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+            host.addView(mark)
+            host.setOnClickListener { itemsAt(bindingAdapterPosition)?.let { detail(it) } }
+        }
+        fun bind(item: Premiere) {
+            title.text = item.title
+            slot.text = listOf(item.weekday, item.time, item.episode).filter(String::isNotBlank).joinToString("  ·  ")
+            tagLine.text = item.genre.ifBlank { item.debut }.replace("/", "  /  ")
+            tagLine.isVisible = tagLine.text.isNotBlank()
+            image.load(item.image) { placeholder(R.drawable.ic_pillar_fenfan); error(R.drawable.ic_pillar_fenfan) }
+            val saved = item.signature in following
+            mark.setImageResource(if (saved) R.drawable.ic_vec_bookmark else R.drawable.ic_vec_bookmark_border)
+            mark.contentDescription = (if (saved) "取消追番 " else "加入在追 ") + item.title
+        }
+    }
+
+    private inner class Shows : RecyclerView.Adapter<Row>() {
+        var items = emptyList<Premiere>()
+        override fun getItemCount() = items.size
+        override fun onCreateViewHolder(parent: ViewGroup, type: Int) = Row(line().apply {
+            layoutParams = RecyclerView.LayoutParams(-1, -2).apply { bottomMargin = px(10) }
+        })
+        override fun onBindViewHolder(holder: Row, position: Int) = holder.bind(items[position])
     }
 }

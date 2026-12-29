@@ -27,11 +27,11 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import coil.load
-import com.google.android.material.bottomsheet.BottomSheetDialog
+import org.eang.realm.core.ui.GlassSheet
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
@@ -197,7 +197,7 @@ class YituActivity : AppCompatActivity() {
         val state = viewModel.uiState.value
         val src = state.selectedSource
         val dp = resources.displayMetrics.density
-        val dialog = BottomSheetDialog(this)
+        val dialog = GlassSheet(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -232,7 +232,7 @@ class YituActivity : AppCompatActivity() {
                     if (!btn.isPressed) return@setOnCheckedChangeListener
                     if (checked) {
                         isChecked = false
-                        MaterialAlertDialogBuilder(this@YituActivity)
+                        GlassDialog(this@YituActivity)
                             .setTitle("限制级频道确认")
                             .setMessage("开启后将在支持限制级频道的图源中显示对应分类，请确认您已年满 18 周岁并遵守当地法律法规。")
                             .setPositiveButton("确认开启") { _, _ ->
@@ -323,7 +323,7 @@ class YituActivity : AppCompatActivity() {
     }
 
     private fun showSourceSheet() {
-        val dialog = BottomSheetDialog(this)
+        val dialog = GlassSheet(this)
         val view = layoutInflater.inflate(R.layout.sheet_yitu_sources, null)
         val switchR18 = view.findViewById<MaterialSwitch>(R.id.switchR18)
         val rv = view.findViewById<RecyclerView>(R.id.rvSources)
@@ -345,7 +345,7 @@ class YituActivity : AppCompatActivity() {
             if (!btn.isPressed) return@setOnCheckedChangeListener
             if (checked) {
                 switchR18.isChecked = false
-                MaterialAlertDialogBuilder(this)
+                GlassDialog(this)
                     .setTitle("限制级频道确认")
                     .setMessage("开启后将在 Wallhaven、Pixiv 精选、Yande.re 的分类菜单中解锁限制级频道。请确认您已年满 18 周岁并遵守所在地区的法律法规。")
                     .setPositiveButton("确认开启") { _, _ ->
@@ -364,7 +364,7 @@ class YituActivity : AppCompatActivity() {
     }
 
     private fun showFavoritesSheet() {
-        val dialog = BottomSheetDialog(this)
+        val dialog = GlassSheet(this)
         val view = layoutInflater.inflate(R.layout.sheet_yitu_favorites, null)
         val rv = view.findViewById<RecyclerView>(R.id.rvFavorites)
         val tvEmpty = view.findViewById<TextView>(R.id.tvFavEmpty)
@@ -381,7 +381,7 @@ class YituActivity : AppCompatActivity() {
                 dialog.dismiss()
             },
             onLongClick = { img ->
-                MaterialAlertDialogBuilder(this)
+                GlassDialog(this)
                     .setTitle("移除收藏")
                     .setMessage("确定从收藏中移除该图片？")
                     .setPositiveButton("移除") { _, _ ->

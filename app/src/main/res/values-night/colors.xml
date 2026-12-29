@@ -3,18 +3,18 @@
     <!-- 玄墨月雾 · Obsidian Ink & Moonlit Mist Cyan Palette -->
     <color name="windowBackground">#0D1117</color>
     <color name="surfacePage">#0D1117</color>
-    <color name="surfaceCard">#151B25</color>
-    <color name="surfaceCardVariant">#1E2634</color>
-    <color name="surfaceStroke">#263143</color>
-    <color name="bottomBarBackground">#F2151C27</color>
+    <color name="surfaceCard">#B2193045</color>
+    <color name="surfaceCardVariant">#B9294052</color>
+    <color name="surfaceStroke">#456B93AC</color>
+    <color name="bottomBarBackground">#EE102233</color>
     <color name="imagePlaceholder">#19212E</color>
 
-    <color name="textColorPrimary">#EFF3F8</color>
-    <color name="textColorSecondary">#8E9CB0</color>
+    <color name="textColorPrimary">#F0F9FF</color>
+    <color name="textColorSecondary">#B4CCDB</color>
     <color name="dividerColor">#222C3C</color>
 
     <!-- 月白青 Moonlit Mist Cyan -->
-    <color name="brandPrimary">#6DC1DE</color>
+    <color name="brandPrimary">#84DCFF</color>
     <color name="brandOnPrimary">#091C26</color>
     <color name="brandPrimaryContainer">#193545</color>
     <color name="brandOnPrimaryContainer">#D3EFF9</color>

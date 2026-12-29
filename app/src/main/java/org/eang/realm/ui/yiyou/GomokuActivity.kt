@@ -4,7 +4,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import org.eang.realm.core.ui.SystemBarsHelper
 import org.eang.realm.databinding.ActivityGomokuBinding
 
@@ -111,7 +111,7 @@ class GomokuActivity : AppCompatActivity() {
             engine.winner == GomokuEngine.WHITE -> if (vsAi) "白方（AI）五子连珠获胜。" else "白方五子连珠获胜！"
             else -> "棋盘已满，本局和棋。"
         }
-        MaterialAlertDialogBuilder(this)
+        GlassDialog(this)
             .setTitle("对局结束")
             .setMessage(msg)
             .setPositiveButton("再来一局") { _, _ -> resetGame() }

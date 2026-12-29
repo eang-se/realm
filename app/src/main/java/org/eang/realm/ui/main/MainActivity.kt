@@ -22,31 +22,28 @@ import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.load
 import com.google.android.material.chip.Chip
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import org.eang.realm.BuildConfig
 import org.eang.realm.R
 import org.eang.realm.core.download.RealmDownloadManager
 import org.eang.realm.core.storage.PreferencesManager
-import org.eang.realm.core.ui.SystemBarsHelper
 import org.eang.realm.data.legal.LegalRepository
 import org.eang.realm.data.model.AppUpdateInfo
 import org.eang.realm.data.model.QuoteItem
 import org.eang.realm.data.repository.UpdateRepository
-import org.eang.realm.data.repository.YanyinRepository
+import org.eang.realm.core.ui.*
 import org.eang.realm.databinding.ActivityMainBinding
 import org.eang.realm.databinding.ItemDirectoryBinding
 import org.eang.realm.ui.about.LegalActivity
-import org.eang.realm.ui.gallery.LocalGalleryActivity
 import org.eang.realm.ui.tools.DownloadManagerActivity
 import org.eang.realm.ui.yitu.ImageViewerActivity
+import org.eang.realm.ui.yitu.ZoomImageView
 import java.text.SimpleDateFormat
 import java.util.*
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val updateRepo = UpdateRepository()
-    private val quotes = YanyinRepository()
     private val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
     private val adapter = Rows()
     private var catalog = emptyList<Entry>()
@@ -56,13 +53,11 @@ class MainActivity : AppCompatActivity() {
     private var filter = "全部"
     private var active = false
     private var justActivated = false
-    private var current = QuoteItem("home", "每一次出发，都有新的风景。", "之境", "")
-    private var offlineIndex = 0
-    private val offline = listOf("今天的风，刚好适合出走。", "把喜欢的事，再做一遍。", "晚一点也没关系，星星还在。")
+    private var current = Anthology.verses.first()
 
     private val builtInCovers = listOf(
         Triple("0", "晴空云境", R.drawable.ar2),
-        Triple("1", "蔚蓝回响", R.drawable.drawer_avatar),
+        Triple("1", "蔚蓝回响", R.drawable.azure_echo),
         Triple("2", "夜焰微光", R.drawable.drawer_wallpaper),
         Triple("3", "浅蓝窥视", R.drawable.ar1),
         Triple("4", "绯红之月", R.drawable.ar3)
@@ -98,6 +93,16 @@ class MainActivity : AppCompatActivity() {
         SystemBarsHelper.applyTopBarInsets(binding.topHeader)
         SystemBarsHelper.applyTopBarInsets(binding.directory)
         SystemBarsHelper.applyBottomInsetsMargin(binding.navDock)
+        SystemBarsHelper.applyBottomInsetsMargin(binding.recent)
+        binding.navDock.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> reserveDockSpace() }
+        binding.recent.background = glass(26, true)
+        binding.quoteGlass.artwork = binding.cover
+        binding.navDock.clipToOutline = true
+        binding.home.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sizeCover() }
+        binding.home.setOnScrollChangeListener(androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, y, _, _ ->
+            binding.cover.translationY = y.coerceAtMost(binding.heroContainer.height) * .24f
+            binding.quoteGlass.invalidate()
+        })
         // Prevent BottomNavigationView from double-applying navigation bar padding inside the lifted dock
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.nav) { v, insets ->
             v.setPadding(0, 0, 0, 0)
@@ -130,22 +135,23 @@ class MainActivity : AppCompatActivity() {
             if (page == R.id.navHome) binding.home.smoothScrollTo(0, 0) else binding.results.scrollToPosition(0)
             true
         }
-        binding.search.doAfterTextChanged { if (active) list(true) }
+        binding.search.doAfterTextChanged {
+            if (active && page != R.id.navHome) list(true)
+        }
         binding.search.setOnEditorActionListener { _, _, _ -> hideKeyboard(); true }
         binding.clear.setOnClickListener { binding.search.text.clear() }
-        binding.searchButton.setOnClickListener {
-            binding.nav.selectedItemId = R.id.navFind
-            binding.search.requestFocus()
-            binding.search.post { getSystemService(InputMethodManager::class.java).showSoftInput(binding.search, 0) }
-        }
-        binding.themeButton.setImageResource(if (PreferencesManager.isNightMode(this)) R.drawable.ic_vec_sun else R.drawable.ic_vec_moon)
-        binding.themeButton.setOnClickListener { PreferencesManager.toggleLightDark(this) }
-        binding.changeCover.setOnClickListener { chooseCover() }
-        binding.allLink.setOnClickListener { binding.nav.selectedItemId = R.id.navFind }
+        binding.changeCover.setOnClickListener { previewCover() }
         binding.editLink.setOnClickListener { customize() }
-        binding.quote.setOnClickListener { quoteDialog(current) }
-        binding.likeQuote.setOnClickListener { PreferencesManager.toggleFavoriteQuote(this, current); refresh() }
-        binding.nextQuote.setOnClickListener { nextQuote() }
+        binding.verse.setOnClickListener { nextQuote() }
+        binding.verse.setOnLongClickListener { quoteDialog(current); true }
+        binding.likeQuote.setOnClickListener {
+            PreferencesManager.toggleFavoriteQuote(this, current)
+            it.animate().scaleX(1.25f).scaleY(1.25f).setDuration(100).withEndAction {
+                it.animate().scaleX(1f).scaleY(1f).setDuration(160).start()
+            }.start()
+            library = Library.collection(this, catalog)
+            updateQuote()
+        }
         onBackPressedDispatcher.addCallback(this) {
             when {
                 binding.search.text.isNotEmpty() -> binding.search.text.clear()
@@ -174,7 +180,8 @@ class MainActivity : AppCompatActivity() {
         loadCover()
         refresh()
         showPage()
-        nextQuote()
+        current = Anthology.verses.firstOrNull { it.id == prefs.getString("verse", null) } ?: Anthology.verses.random()
+        updateQuote()
         lifecycleScope.launch { LegalRepository.fetchLive(this@MainActivity) }
         runAutoUpdateCheckIfEnabled()
     }
@@ -192,13 +199,39 @@ class MainActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
     }
 
-    private fun chooseCover() {
-        val titles = (builtInCovers.map { it.second } + "从相册选择").toTypedArray()
-        MaterialAlertDialogBuilder(this).setTitle("首页封面")
-            .setItems(titles) { _, i ->
-                if (i == builtInCovers.size) selectCover.launch(arrayOf("image/*"))
-                else changeCover(builtInCovers[i].first)
-            }.show()
+    private fun previewCover() {
+        val dialog = android.app.Dialog(this, R.style.Theme_Realm_Fullscreen)
+        val frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        val zoom = ZoomImageView(this).apply {
+            contentDescription = "封面大图"
+            onSingleTap = { dialog.dismiss() }
+            load(Glass.cover(this@MainActivity)) {
+                size(2048, 2048)
+                scale(coil.size.Scale.FIT)
+                memoryCacheKey("cover-zoom-${Glass.cover(this@MainActivity)}")
+                crossfade(false)
+                error(R.drawable.azure_echo)
+            }
+        }
+        frame.addView(zoom, FrameLayout.LayoutParams(-1, -1))
+        val close = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_vec_close)
+            setColorFilter(Color.WHITE)
+            setBackgroundResource(R.drawable.bg_round_button)
+            contentDescription = "关闭预览"
+            setOnClickListener { dialog.dismiss() }
+        }
+        val bar = FrameLayout(this).apply {
+            addView(close, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END).apply {
+                topMargin = dp(12)
+                marginEnd = dp(16)
+            })
+        }
+        frame.addView(bar, FrameLayout.LayoutParams(-1, -2))
+        SystemBarsHelper.applyTopBarInsets(bar)
+        dialog.setContentView(frame)
+        dialog.window?.setWindowAnimations(R.style.RealmDialogMotion)
+        dialog.show()
     }
 
     private fun changeCover(value: String) {
@@ -207,32 +240,56 @@ class MainActivity : AppCompatActivity() {
             contentResolver.releasePersistableUriPermission(android.net.Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         prefs.edit().putString("cover", value).apply()
+        Glass.backdrop(this)
         loadCover()
         if (page == R.id.navMe) adapter.notifyItemChanged(0)
     }
 
+    private fun sizeCover() {
+        val height = binding.home.height
+        if (height == 0) return
+        val gap = binding.dateLabel.layoutParams as LinearLayout.LayoutParams
+        val compact = height < dp(551)
+        binding.dateLabel.isVisible = !compact
+        binding.greeting.isVisible = !compact
+        val verse = binding.quoteGlass.layoutParams as LinearLayout.LayoutParams
+        val space = if (compact) (height - dp(430)).coerceAtLeast(dp(32)) else dp(12)
+        if (verse.topMargin != space) {
+            verse.topMargin = space
+            binding.quoteGlass.layoutParams = verse
+        }
+        val target = (height - dp(510)).coerceIn(dp(36), dp(238))
+        if (target != gap.topMargin) {
+            gap.topMargin = target
+            binding.dateLabel.layoutParams = gap
+        }
+    }
+
     private fun loadCover() {
-        val key = prefs.getString("cover", "0") ?: "0"
-        val source: Any = builtInCovers.firstOrNull { it.first == key }?.third ?: key
-        binding.cover.load(source) {
-            crossfade(220)
-            error(R.drawable.ar2)
+        binding.cover.load(Glass.cover(this)) {
+            size(resources.displayMetrics.widthPixels.coerceAtMost(2048))
+            memoryCacheKey("cover-home-${Glass.cover(this@MainActivity)}-${resources.displayMetrics.widthPixels}")
+            crossfade(320)
+            listener(onSuccess = { _, result ->
+                binding.quoteGlass.sampled = result.drawable as? android.graphics.drawable.BitmapDrawable
+                binding.quoteGlass.postDelayed({ binding.quoteGlass.invalidate() }, 360)
+            })
+            error(R.drawable.azure_echo)
         }
     }
 
     private fun nextQuote() {
-        binding.nextQuote.isEnabled = false
-        lifecycleScope.launch {
-            current = runCatching { quotes.fetchHitokoto("") }.getOrElse {
-                QuoteItem("local$offlineIndex", offline[offlineIndex++ % offline.size], "之境", "")
-            }
-            binding.nextQuote.isEnabled = true
-            updateQuote()
-        }
+        current = Anthology.verses.filterNot { it.id == current.id }.random()
+        prefs.edit().putString("verse", current.id).apply()
+        updateQuote()
+        binding.verse.revealSoftly()
     }
 
     private fun updateQuote() {
-        binding.quote.text = current.text
+        val words = current.text
+        binding.quote.text = if (words.length >= 16 && words.contains("，")) words.replaceFirst("，", "，\n") else words
+        binding.credit.text = "${current.author}  ·  ${current.source}"
+        binding.verse.contentDescription = "${current.text} ${binding.credit.text}，点击换一句，长按分享"
         val liked = PreferencesManager.isQuoteFavorited(this, current)
         binding.likeQuote.setImageResource(if (liked) R.drawable.ic_vec_favorite else R.drawable.nav_save)
         binding.likeQuote.setColorFilter(if (liked) Color.parseColor("#FF7A85") else Color.parseColor("#E6FFFFFF"))
@@ -241,7 +298,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun quoteDialog(q: QuoteItem) {
         val value = q.text + "\n—— " + q.credit()
-        MaterialAlertDialogBuilder(this).setMessage(value).setPositiveButton("复制") { _, _ ->
+        GlassDialog(this).setMessage(value).setPositiveButton("复制") { _, _ ->
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("语录", value))
             toast("已复制")
         }.setNeutralButton("分享") { _, _ ->
@@ -271,7 +328,7 @@ class MainActivity : AppCompatActivity() {
             val col = LinearLayout(this).apply {
                 gravity = Gravity.CENTER
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(4), dp(14), dp(4), dp(14))
+                setPadding(dp(2), dp(10), dp(2), dp(10))
                 val badge = FrameLayout(context).apply {
                     background = GradientDrawable().apply {
                         cornerRadius = dp(13).toFloat()
@@ -284,46 +341,107 @@ class MainActivity : AppCompatActivity() {
                         setPadding(pad, pad, pad, pad)
                     }, FrameLayout.LayoutParams(-1, -1))
                 }
-                addView(badge, dp(42), dp(42))
+                addView(badge, dp(38), dp(38))
                 addView(label(entry.title, 12f).apply {
                     setPadding(dp(2), dp(7), dp(2), 0)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                 })
+                isFocusable = true
                 setOnClickListener { openEntry(entry) }
                 setOnLongClickListener { pick(i); true }
             }
             binding.shortcuts.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         }
 
-        binding.recent.removeAllViews()
-        if (recent.isNotEmpty()) {
-            val header = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(16), 0, dp(4))
-                addView(label("最近使用", 17f, true).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-                })
-                addView(TextView(context).apply {
-                    text = "清空"
-                    textSize = 12.5f
-                    setTextColor(getColor(R.color.textColorSecondary))
-                    setPadding(dp(10), dp(8), dp(2), dp(8))
-                    setOnClickListener {
-                        MaterialAlertDialogBuilder(this@MainActivity)
-                            .setMessage("清空全部最近使用记录？")
-                            .setPositiveButton("清空") { _, _ -> Library.clear(this@MainActivity); refresh() }
-                            .setNegativeButton("取消", null).show()
-                    }
-                })
-            }
-            binding.recent.addView(header)
-            recent.take(4).forEach {
-                bindRow(ItemDirectoryBinding.inflate(layoutInflater, binding.recent, true), it, canSave = false, showTag = true)
-            }
-        }
+        recentBar()
         list(false)
+    }
+
+    private fun reserveDockSpace() {
+        val dock = binding.navDock
+        val height = dock.height + (dock.layoutParams as FrameLayout.LayoutParams).bottomMargin + dp(6)
+        val room = height + if (binding.recent.isVisible) dp(62) else 0
+        val params = binding.home.layoutParams as FrameLayout.LayoutParams
+        if (params.bottomMargin != room) {
+            params.bottomMargin = room
+            binding.home.layoutParams = params
+        }
+        val directory = binding.directory.layoutParams as FrameLayout.LayoutParams
+        if (directory.bottomMargin != height) {
+            directory.bottomMargin = height
+            binding.directory.layoutParams = directory
+        }
+        binding.results.setPadding(0, dp(4), 0, dp(4))
+    }
+
+    private fun recentBar() {
+        val host = binding.recent
+        host.removeAllViews()
+        val available = recent.isNotEmpty() && resources.configuration.screenHeightDp >= 480
+        host.isVisible = page == R.id.navHome && available
+        binding.home.setPadding(0, 0, 0, 0)
+        binding.navDock.post { reserveDockSpace() }
+        if (!available) return
+        host.addView(label("最近  ›", 13f, true).apply {
+            setTextColor(getColor(R.color.brandPrimary))
+            gravity = Gravity.CENTER
+            contentDescription = "查看全部最近使用"
+            setOnClickListener { recentSheet() }
+        }, dp(68), -1)
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        recent.take(10).forEach { entry ->
+            val style = Library.iconStyle(entry)
+            row.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), 0, dp(12), 0)
+                addView(ImageView(context).apply {
+                    setImageResource(style.iconRes)
+                    style.tintRes?.let { setColorFilter(getColor(it)) }
+                }, dp(20), dp(20))
+                addView(label(entry.title, 13f).apply {
+                    maxLines = 1
+                    maxWidth = dp(112)
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(dp(7), 0, 0, 0)
+                })
+                isFocusable = true
+                setOnClickListener { openEntry(entry) }
+            }, -2, dp(50))
+        }
+        host.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(12) })
+    }
+
+    private fun recentSheet() {
+        val sheet = GlassSheet(this)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(18))
+        }
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(label("最近使用", 19f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("管理记录", 14f).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener {
+                sheet.dismiss()
+                openEntry(Entry("history", "", "", 0))
+            }
+        }, dp(86), dp(52))
+        container.addView(header)
+        recent.forEach { entry ->
+            val b = ItemDirectoryBinding.inflate(layoutInflater, container, true)
+            bindRow(b, entry, canSave = false, showTag = true)
+            val click = View.OnClickListener { sheet.dismiss(); openEntry(entry) }
+            b.root.glassTap()
+        b.root.setOnClickListener(click)
+            b.action.setOnClickListener(click)
+        }
+        sheet.setContentView(androidx.core.widget.NestedScrollView(this).apply { addView(container) })
+        sheet.show()
     }
 
     private fun label(value: String, size: Float, bold: Boolean = false) = TextView(this).apply {
@@ -335,63 +453,35 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildChannels() {
-        val washes = listOf(R.color.tilePhoto, R.color.tileGame, R.color.tileSound, R.color.tileFilm)
-        val iconBgs = listOf(R.color.accentYituBg, R.color.accentYiyouBg, R.color.accentYanyinBg, R.color.accentFenfanBg)
-        val accents = listOf(R.color.accentYitu, R.color.accentYiyou, R.color.accentYanyin, R.color.accentFenfan)
-        val vectors = listOf(R.drawable.ic_pillar_yitu, R.drawable.ic_pillar_yiyou, R.drawable.ic_pillar_yanyin, R.drawable.ic_pillar_fenfan)
-        val cardBase = getColor(R.color.surfaceCard)
-        val strokeColor = getColor(R.color.surfaceStroke)
-
-        catalog.take(4).chunked(2).forEachIndexed { rowIndex, pair ->
+        catalog.take(4).chunked(2).forEachIndexed { index, pair ->
             val row = LinearLayout(this)
-            binding.channels.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(rowIndex * 10) })
+            binding.channels.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(index * 10) })
             pair.forEachIndexed { i, item ->
-                val n = rowIndex * 2 + i
+                val style = Library.iconStyle(item)
                 val tile = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(14), dp(14), dp(14), dp(14))
-                    background = GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        intArrayOf(getColor(washes[n]), cardBase)
-                    ).apply {
-                        cornerRadius = dp(20).toFloat()
-                        setStroke(dp(1), strokeColor)
-                    }
-                    isClickable = true
-                    isFocusable = true
-
-                    val topRow = LinearLayout(context).apply {
-                        gravity = Gravity.CENTER_VERTICAL
-                        val iconBadge = FrameLayout(context).apply {
-                            background = GradientDrawable().apply {
-                                cornerRadius = dp(12).toFloat()
-                                setColor(getColor(iconBgs[n]))
-                            }
-                            val pad = dp(9)
-                            addView(ImageView(context).apply {
-                                setImageResource(vectors[n])
-                                setColorFilter(getColor(accents[n]))
-                                setPadding(pad, pad, pad, pad)
-                            }, FrameLayout.LayoutParams(-1, -1))
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(12), dp(8), dp(12))
+                    glassTap(22)
+                    addView(ImageView(context).apply {
+                        background = GradientDrawable().apply {
+                            cornerRadius = dp(15).toFloat()
+                            setColor(getColor(style.bgRes))
                         }
-                        addView(iconBadge, dp(38), dp(38))
-                        addView(Space(context), LinearLayout.LayoutParams(0, 1, 1f))
-                        addView(ImageView(context).apply {
-                            setImageResource(R.drawable.ic_vec_arrow_forward)
-                            setColorFilter(getColor(accents[n]))
-                            alpha = 0.65f
-                        }, dp(16), dp(16))
+                        setImageResource(style.iconRes)
+                        style.tintRes?.let { setColorFilter(getColor(it)) }
+                        setPadding(dp(9), dp(9), dp(9), dp(9))
+                    }, dp(42), dp(42))
+                    val copy = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(10), 0, 0, 0)
+                        addView(label(item.title, 16f, true))
+                        addView(label(item.detail, 12f).apply {
+                            setTextColor(getColor(R.color.textColorSecondary))
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                        })
                     }
-                    addView(topRow)
-                    addView(label(item.title, 16.5f, true).apply {
-                        setPadding(0, dp(14), 0, 0)
-                    })
-                    addView(label(item.detail, 12f).apply {
-                        setTextColor(getColor(R.color.textColorSecondary))
-                        setPadding(0, dp(3), 0, 0)
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                    })
+                    addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
                     setOnClickListener { openEntry(item) }
                 }
                 row.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(10 * i) })
@@ -402,7 +492,6 @@ class MainActivity : AppCompatActivity() {
     private fun bindProfileHeader(host: LinearLayout) {
         host.removeAllViews()
 
-        // 1. Brand & Quick Stats Card
         val heroCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = getDrawable(R.drawable.bg_list_item)
@@ -444,37 +533,8 @@ class MainActivity : AppCompatActivity() {
         }
         heroCard.addView(top)
 
-        val statsRow = LinearLayout(this).apply {
-            setPadding(0, dp(14), 0, 0)
-            orientation = LinearLayout.HORIZONTAL
-        }
-        fun statPill(value: String, caption: String, onClick: () -> Unit) {
-            val pill = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(13).toFloat()
-                    setColor(getColor(R.color.surfaceCardVariant))
-                }
-                setPadding(dp(8), dp(9), dp(8), dp(9))
-                addView(label(value, 16f, true).apply { setTextColor(getColor(R.color.brandPrimary)) })
-                addView(label(caption, 11f).apply {
-                    setTextColor(getColor(R.color.textColorSecondary))
-                    setPadding(0, dp(2), 0, 0)
-                })
-                setOnClickListener { onClick() }
-            }
-            statsRow.addView(pill, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                if (statsRow.childCount > 0) marginStart = dp(8)
-            })
-        }
-        statPill("${library.size}", "全部收藏") { binding.nav.selectedItemId = R.id.navSave }
-        statPill("${recent.size}", "最近使用") { binding.nav.selectedItemId = R.id.navHome }
-        statPill("图库", "本地保存") { startActivity(Intent(this, LocalGalleryActivity::class.java)) }
-        heroCard.addView(statsRow)
         host.addView(heroCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
-        // 2. Appearance & Cover Strip Card (Kizuna-inspired clean segmented theme & quick covers)
         val appearanceCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = getDrawable(R.drawable.bg_list_item)
@@ -510,7 +570,7 @@ class MainActivity : AppCompatActivity() {
         }
         appearanceCard.addView(segmentTrack)
 
-        val currentCover = prefs.getString("cover", "0") ?: "0"
+        val currentCover = prefs.getString("cover", "1") ?: "1"
         val coverScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val coverRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -519,6 +579,7 @@ class MainActivity : AppCompatActivity() {
         builtInCovers.forEach { (key, title, resId) ->
             val selected = currentCover == key
             val frame = FrameLayout(this).apply {
+                clipToOutline = true
                 background = GradientDrawable().apply {
                     cornerRadius = dp(12).toFloat()
                     setStroke(dp(if (selected) 2 else 1), getColor(if (selected) R.color.brandPrimary else R.color.surfaceStroke))
@@ -532,7 +593,7 @@ class MainActivity : AppCompatActivity() {
                             outline.setRoundRect(0, 0, v.width, v.height, dp(10).toFloat())
                         }
                     }
-                    load(resId) { size(200) }
+                    load(resId) { size(200); memoryCacheKey("cover-tile-$resId") }
                 }
                 addView(img, FrameLayout.LayoutParams(-1, -1))
                 addView(TextView(context).apply {
@@ -572,6 +633,11 @@ class MainActivity : AppCompatActivity() {
         }
         coverRow.addView(galleryTile, LinearLayout.LayoutParams(dp(64), dp(48)))
         coverScroll.addView(coverRow)
+        val selectedIndex = builtInCovers.indexOfFirst { it.first == currentCover }
+        coverScroll.post {
+            val selected = coverRow.getChildAt(if (selectedIndex < 0) coverRow.childCount - 1 else selectedIndex)
+            coverScroll.scrollTo(selected.left - (coverScroll.width - selected.width) / 2, 0)
+        }
         appearanceCard.addView(coverScroll)
 
         host.addView(appearanceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
@@ -579,17 +645,50 @@ class MainActivity : AppCompatActivity() {
 
     private fun customize() {
         val labels = Library.shortcuts(this, catalog).mapIndexed { i, e -> "${i + 1}    ${e.title}" }
-        MaterialAlertDialogBuilder(this).setTitle("选择要替换的入口")
+        GlassDialog(this).setTitle("选择要替换的入口")
             .setItems(labels.toTypedArray()) { _, i -> pick(i) }
             .setNeutralButton("恢复默认") { _, _ -> Library.reset(this); refresh() }.show()
     }
 
     private fun pick(i: Int) {
-        MaterialAlertDialogBuilder(this).setTitle("设置常用入口 ${i + 1}")
-            .setItems(catalog.map { it.title }.toTypedArray()) { _, index ->
-                Library.pin(this, Library.shortcuts(this, catalog), i, catalog[index])
+        val choices = Library.pinnable(catalog)
+        val sheet = GlassSheet(this)
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(12))
+        }
+        layout.addView(label("替换「${Library.shortcuts(this, catalog)[i].title}」", 19f, true).apply {
+            setPadding(dp(4), 0, dp(4), dp(12))
+        })
+        val query = EditText(this).apply {
+            hint = "搜索功能、游戏或网站"
+            isSingleLine = true
+            textSize = 15f
+            background = glass(16)
+            setPadding(dp(14), 0, dp(14), 0)
+        }
+        layout.addView(query, -1, dp(48))
+        val list = ListView(this).apply { divider = null }
+        val empty = label("没有匹配的入口", 15f).apply { gravity = Gravity.CENTER }
+        layout.addView(empty, -1, dp(66))
+        list.emptyView = empty
+        layout.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+        fun render(text: String) {
+            val items = choices.filter { it.matches(text) }
+            list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1,
+                items.map { "${it.title}   ·   ${it.group}" })
+            list.setOnItemClickListener { _, _, index, _ ->
+                Library.pin(this, Library.shortcuts(this, catalog), i, items[index])
+                sheet.dismiss()
                 refresh()
-            }.show()
+                binding.shortcuts.revealSoftly()
+            }
+        }
+        query.doAfterTextChanged { render(it.toString()) }
+        render("")
+        sheet.setContentView(layout, ViewGroup.LayoutParams(-1, (resources.displayMetrics.heightPixels * .78).toInt()))
+        sheet.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        sheet.show()
     }
 
     private fun showPage() {
@@ -597,10 +696,14 @@ class MainActivity : AppCompatActivity() {
         val saved = page == R.id.navSave
         binding.home.isVisible = page == R.id.navHome
         binding.directory.isVisible = !binding.home.isVisible
+        binding.recent.isVisible = binding.home.isVisible && recent.isNotEmpty() && resources.configuration.screenHeightDp >= 480
+        reserveDockSpace()
+        if (binding.home.isVisible) binding.home.revealSoftly() else binding.directory.revealSoftly()
         binding.searchBox.isVisible = !me
         binding.filterBar.isVisible = !me
         binding.sectionName.text = if (me) "我的" else if (saved) "收藏" else "发现"
         binding.search.hint = if (saved) "搜索收藏内容" else "搜索功能、游戏、网站"
+        binding.search.contentDescription = binding.search.hint
         binding.filters.removeAllViews()
         val groups = if (saved) listOf("全部", "游戏", "图片", "语录", "书签", "频道", "离线工具", "函启")
         else listOf("全部", "频道", "离线工具", "游戏", "函启")
@@ -610,7 +713,7 @@ class MainActivity : AppCompatActivity() {
                 isCheckable = true
                 isCheckedIconVisible = false
                 isChecked = name == filter
-                setOnClickListener { filter = name; list(true) }
+                setOnClickListener { filter = name; list(true); binding.results.revealSoftly() }
             })
         }
         binding.filterBar.scrollTo(0, 0)
@@ -625,14 +728,29 @@ class MainActivity : AppCompatActivity() {
         val items = if (me) {
             val history = if (Library.historyEnabled(this)) "已开启" else "已关闭"
             listOf(
-                Entry("pins", "常用入口", "自定义首页的四个快捷方式", R.drawable.emoji_sparkles),
                 Entry("history", "使用记录", "$history · ${recent.size} 条本地记录", R.drawable.emoji_calendar)
             ) +
-                catalog.filter { it.id in listOf("gallery", "downloads", "cache", "about") } +
+                catalog.filter { it.id == "about" } +
                 Entry("license", "素材许可", "Microsoft Fluent Emoji · MIT", R.drawable.emoji_open_book)
-        } else (if (page == R.id.navSave) library else catalog)
-            .filter { (filter == "全部" || it.group == filter) && it.matches(q) }
-        binding.infoLink.text = if (me) "v${BuildConfig.VERSION_NAME}" else "${items.size} 项"
+        } else {
+            val all = if (page == R.id.navSave) library else catalog.filterNot { it.id in listOf("about", "cache") }
+            if (page == R.id.navFind && q.isBlank() && filter == "全部") {
+                val visible = (catalog.take(4) + Library.shortcuts(this, catalog)).map { it.id }.toSet()
+                val options = all.filterNot { it.id in visible }.groupBy { it.group }
+                val seed = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+                options.values.flatMap { group ->
+                    group.shuffled(kotlin.random.Random(seed + group.size)).take(2)
+                }
+            } else all.filter { (filter == "全部" || it.group == filter) && it.matches(q) }
+        }
+        if (page == R.id.navFind) {
+            (binding.filters.getChildAt(0) as? Chip)?.text = if (q.isBlank()) "精选" else "全部"
+        }
+        binding.infoLink.text = when {
+            me -> ""
+            page == R.id.navFind && q.isBlank() && filter == "全部" -> "今日精选"
+            else -> "${items.size} 项"
+        }
         binding.clear.isVisible = q.isNotEmpty()
         binding.empty.isVisible = items.isEmpty()
         binding.empty.text = if (q.isNotEmpty()) "没有找到匹配内容\n试试更短的关键词或切换分类"
@@ -647,22 +765,20 @@ class MainActivity : AppCompatActivity() {
         hideKeyboard()
         when (item.id) {
             "saved" -> binding.nav.selectedItemId = R.id.navSave
-            "pins" -> customize()
-            "cover" -> chooseCover()
             "history" -> {
                 val enabled = Library.historyEnabled(this)
-                MaterialAlertDialogBuilder(this).setTitle("使用记录")
+                GlassDialog(this).setTitle("使用记录")
                     .setMessage("记录最近使用的 30 个功能、游戏与工具，仅保存在本机。关闭后暂停记录并隐藏历史。")
                     .setPositiveButton(if (enabled) "关闭记录" else "开启记录") { _, _ ->
                         Library.enableHistory(this, !enabled)
                         refresh()
                     }.setNeutralButton("清空记录") { _, _ ->
-                        MaterialAlertDialogBuilder(this).setMessage("清空全部使用记录？不会影响存档与收藏。")
+                        GlassDialog(this).setMessage("清空全部使用记录？不会影响存档与收藏。")
                             .setPositiveButton("清空") { _, _ -> Library.clear(this); refresh() }
                             .setNegativeButton("取消", null).show()
                     }.setNegativeButton("取消", null).show()
             }
-            "license" -> MaterialAlertDialogBuilder(this).setTitle("Microsoft Fluent Emoji")
+            "license" -> GlassDialog(this).setTitle("Microsoft Fluent Emoji")
                 .setMessage(resources.openRawResource(R.raw.fluent_license).bufferedReader().use { it.readText() })
                 .setPositiveButton("关闭", null).show()
             else -> when {
@@ -710,6 +826,7 @@ class MainActivity : AppCompatActivity() {
             if (style.tintRes != null) b.art.setColorFilter(getColor(style.tintRes)) else b.art.clearColorFilter()
         }
 
+        b.root.glassTap()
         b.root.setOnClickListener { openEntry(item) }
         b.action.setImageResource(when {
             !canSave -> R.drawable.ic_vec_chevron_right
@@ -725,7 +842,7 @@ class MainActivity : AppCompatActivity() {
         b.action.setOnClickListener {
             if (!canSave) openEntry(item)
             else if (item.saved && page == R.id.navSave) {
-                MaterialAlertDialogBuilder(this).setTitle("移出收藏？").setMessage(item.title)
+                GlassDialog(this).setTitle("移出收藏？").setMessage(item.title)
                     .setPositiveButton("移除") { _, _ -> Library.toggle(this, item); refresh() }
                     .setNegativeButton("取消", null).show()
             } else {
@@ -782,7 +899,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAutoUpdateDialog(info: AppUpdateInfo) {
         if (isFinishing || isDestroyed) return
-        MaterialAlertDialogBuilder(this)
+        GlassDialog(this)
             .setTitle("发现新版本 v${info.versionName}")
             .setMessage(
                 "当前版本：v${BuildConfig.VERSION_NAME}\n" +
@@ -813,27 +930,35 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun promptLegalConsent(version: Int, summaryText: String) {
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("用户协议与隐私政策")
-            .setMessage(summaryText)
-            .setCancelable(false)
-            .setPositiveButton("同意并继续") { _, _ ->
-                PreferencesManager.setLegalAccepted(this, version)
-                if (!sessionUnlocked && PreferencesManager.hasAppLock(this)) {
-                    promptAppUnlock()
-                } else {
-                    activate()
-                }
-            }
-            .setNeutralButton("查看完整协议", null)
-            .setNegativeButton("不同意并退出") { _, _ -> finish() }
-            .create()
-
-        dialog.setOnShowListener {
-            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                startActivity(Intent(this, LegalActivity::class.java))
-            }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(22), dp(24), dp(16))
         }
+        val scroll = androidx.core.widget.NestedScrollView(this).apply { addView(content) }
+        val dialog = GlassDialog(this).setView(scroll).setCancelable(false).create()
+        content.addView(label("欢迎使用之境", 23f, true))
+        content.addView(label("用户协议与隐私政策", 14f, true).apply {
+            setTextColor(getColor(R.color.brandPrimary))
+            setPadding(0, dp(6), 0, dp(16))
+        })
+        content.addView(label(summaryText, 15f).apply { setLineSpacing(dp(4).toFloat(), 1.06f) })
+        fun action(text: String, primary: Boolean = false, click: () -> Unit) {
+            val button = label(text, 15f, true).apply {
+                gravity = Gravity.CENTER
+                isFocusable = true
+                setTextColor(getColor(if (primary) R.color.brandOnPrimary else R.color.brandPrimary))
+                if (primary) background = glass(18).apply { setColor(getColor(R.color.brandPrimary)) }
+                setOnClickListener { click() }
+            }
+            content.addView(button, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(4) })
+        }
+        action("查看完整协议") { startActivity(Intent(this, LegalActivity::class.java)) }
+        action("同意并继续", true) {
+            PreferencesManager.setLegalAccepted(this, version)
+            dialog.dismiss()
+            if (!sessionUnlocked && PreferencesManager.hasAppLock(this)) promptAppUnlock() else activate()
+        }
+        action("不同意并退出") { dialog.dismiss(); finish() }
         dialog.show()
     }
 
@@ -852,7 +977,7 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(etPin)
 
-        val dialog = MaterialAlertDialogBuilder(this)
+        val dialog = GlassDialog(this)
             .setTitle("之境已锁定")
             .setView(container)
             .setCancelable(false)

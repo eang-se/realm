@@ -92,20 +92,8 @@
 
         <activity
             android:name=".ui.fenfan.FenfanActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
-            android:exported="false"
-            android:hardwareAccelerated="true" />
-
-        <activity
-            android:name=".ui.fenfan.AnimeDetailActivity"
+            android:windowSoftInputMode="stateHidden|adjustResize"
             android:exported="false" />
-
-        <activity
-            android:name=".ui.fenfan.AnimePlayerActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
-            android:exported="false"
-            android:hardwareAccelerated="true"
-            android:theme="@style/Theme.Realm.Fullscreen" />
 
         <activity
             android:name=".ui.tools.ToolsActivity"

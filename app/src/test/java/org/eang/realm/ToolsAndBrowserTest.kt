@@ -4,7 +4,6 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.eang.realm.core.storage.ImageSaver
-import org.eang.realm.data.repository.FenfanRepository
 import org.eang.realm.data.repository.UpdateRepository
 import org.eang.realm.ui.browser.BrowserUrlUtils
 import org.eang.realm.ui.tools.RandomizerEngine
@@ -87,16 +86,11 @@ class ToolsAndBrowserTest {
     }
 
     @Test
-    fun updateAndFenfanRepositories_parseRemoteJson() = runTest {
+    fun updateRepository_parseRemoteJson() = runTest {
         val server = MockWebServer()
         server.enqueue(
             MockResponse().setBody(
                 """{"versionCode":300001,"versionName":"3.0.1","updateTime":"2026-12-26","apkUrl":"https://project.eang.fun/a.apk","updateLog":"修复问题"}"""
-            )
-        )
-        server.enqueue(
-            MockResponse().setBody(
-                """{"enabled":true,"ageMainUrl":"https://www.age.tv","announcement":"节点正常"}"""
             )
         )
         server.start()
@@ -106,12 +100,6 @@ class ToolsAndBrowserTest {
             assertEquals(300001, info.versionCode)
             assertEquals("3.0.1", info.versionName)
             assertEquals("修复问题", info.updateLog)
-
-            val fenfanRepo = FenfanRepository(noticeEndpoint = server.url("/notice.json").toString())
-            val notice = fenfanRepo.fetchNotice()
-            assertTrue(notice.enabled)
-            assertEquals("https://www.age.tv", notice.ageMainUrl)
-            assertEquals("节点正常", notice.announcement)
         } finally {
             server.shutdown()
         }

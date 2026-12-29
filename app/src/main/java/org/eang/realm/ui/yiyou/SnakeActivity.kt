@@ -21,7 +21,7 @@ import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import org.eang.realm.R
 import org.eang.realm.core.ui.SystemBarsHelper
 import kotlin.math.abs
@@ -67,7 +67,7 @@ class SnakeActivity : AppCompatActivity() {
         val dp = resources.displayMetrics.density
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ContextCompat.getColor(this@SnakeActivity, R.color.surfacePage))
+
         }
 
         val appBar = AppBarLayout(this).apply {
@@ -285,7 +285,7 @@ class SnakeActivity : AppCompatActivity() {
         if (nx !in 0 until cols || ny !in 0 until rows || (nx to ny) in snake) {
             gameOver = true
             running = false
-            MaterialAlertDialogBuilder(this)
+            GlassDialog(this)
                 .setTitle("游戏结束")
                 .setMessage("本局得分：$score")
                 .setPositiveButton("再来一局") { _, _ -> resetGame() }

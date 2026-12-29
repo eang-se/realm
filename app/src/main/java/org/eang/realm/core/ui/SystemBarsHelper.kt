@@ -7,6 +7,7 @@ import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -16,6 +17,13 @@ object SystemBarsHelper {
 
     fun setupEdgeToEdge(activity: Activity, forceDarkBars: Boolean = false) {
         val window = activity.window
+        if (!forceDarkBars) {
+            Glass.backdrop(activity)
+            window.decorView.doOnPreDraw {
+                val content = activity.findViewById<ViewGroup>(android.R.id.content)
+                content?.getChildAt(0)?.takeIf { it.visibility == View.VISIBLE }?.revealSoftly()
+            }
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         @Suppress("DEPRECATION")
         run {

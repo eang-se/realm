@@ -13,8 +13,6 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -28,12 +26,11 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.revealSoftly
 import com.google.android.material.tabs.TabLayout
 import org.eang.realm.R
 import org.eang.realm.core.ui.SystemBarsHelper
 import org.eang.realm.databinding.ActivityToolsBinding
-import org.eang.realm.ui.about.CacheManagerActivity
 import java.util.Calendar
 import java.util.Locale
 
@@ -123,6 +120,11 @@ class ToolsActivity : AppCompatActivity() {
         binding.panelRandom.visibility = if (index == TAB_RANDOM) View.VISIBLE else View.GONE
         binding.panelExtra.visibility = if (index in TAB_CALC..TAB_POMODORO) View.VISIBLE else View.GONE
 
+        when (index) {
+            TAB_UNIT -> binding.panelUnit
+            TAB_RANDOM -> binding.panelRandom
+            else -> binding.panelExtra
+        }.revealSoftly()
         toolViews[index]?.let { children ->
             children.forEach { host.addView(it) }
             return
@@ -802,25 +804,6 @@ class ToolsActivity : AppCompatActivity() {
             RandomizerEngine.pickOption(binding.etCandidates.text?.toString().orEmpty())
                 .onSuccess { binding.tvPickResult.text = it }
                 .onFailure { Toast.makeText(this, it.message, Toast.LENGTH_SHORT).show() }
-        }
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_tools, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            R.id.action_downloads -> {
-                startActivity(Intent(this, DownloadManagerActivity::class.java))
-                true
-            }
-            R.id.action_cache -> {
-                startActivity(Intent(this, CacheManagerActivity::class.java))
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
         }
     }
 

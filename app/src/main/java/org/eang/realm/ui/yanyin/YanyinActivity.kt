@@ -15,13 +15,19 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import org.eang.realm.ui.main.Anthology
+import org.eang.realm.ui.main.Library
+import org.eang.realm.core.ui.revealSoftly
 import org.eang.realm.R
 import org.eang.realm.core.storage.PreferencesManager
 import org.eang.realm.core.ui.SystemBarsHelper
@@ -37,8 +43,10 @@ class YanyinActivity : AppCompatActivity() {
     private val repository = YanyinRepository()
     private val soundEngine = AmbientSoundEngine()
 
-    private var selectedCatCode = ""
-    private var currentQuote: QuoteItem? = null
+    private val deck by viewModels<QuoteDeck>()
+    private val selectedCatCode get() = deck.category
+    private val currentQuote get() = deck.current
+    private var request: Job? = null
     private var currentEssay: EssayItem? = null
     private var essayIsPoem = true
     private var essayFontSizeSp = 16f
@@ -64,7 +72,12 @@ class YanyinActivity : AppCompatActivity() {
         setupAudioTab()
         val start = savedInstanceState?.getInt("section") ?: intent.getIntExtra("section", 0)
         binding.tabLayout.getTabAt(start)?.select()
-        if (start == 0) loadQuote()
+        if (start == 0) {
+            if (currentQuote == null) loadQuote() else {
+                showQuote(requireNotNull(currentQuote))
+                prefetch()
+            }
+        } else currentQuote?.let(::showQuote)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -86,6 +99,9 @@ class YanyinActivity : AppCompatActivity() {
                 binding.panelQuote.visibility = if (tab.position == 0) View.VISIBLE else View.GONE
                 binding.panelEssay.visibility = if (tab.position == 1) View.VISIBLE else View.GONE
                 binding.panelAudio.visibility = if (tab.position == 2) View.VISIBLE else View.GONE
+                val panel = listOf(binding.panelQuote, binding.panelEssay, binding.panelAudio)[tab.position]
+                panel.revealSoftly()
+                Library.record(this@YanyinActivity, listOf("yanyin", "essay", "sound")[tab.position])
                 if (tab.position == 0 && currentQuote == null) loadQuote()
                 if (tab.position == 1 && !essayLoadedOnce) {
                     essayLoadedOnce = true
@@ -108,14 +124,17 @@ class YanyinActivity : AppCompatActivity() {
                 isCheckedIconVisible = false
                 isChecked = cat.code == selectedCatCode
                 setOnClickListener {
-                    selectedCatCode = cat.code
+                    if (selectedCatCode == cat.code) return@setOnClickListener
+                    deck.select(cat.code)
                     loadQuote()
                 }
             }
             group.addView(chip)
         }
 
-        binding.btnNextQuote.setOnClickListener { loadQuote() }
+        binding.leaf.turn = ::turn
+        binding.previous.setOnClickListener { binding.leaf.flip(-1) }
+        binding.btnNextQuote.setOnClickListener { binding.leaf.flip(1) }
         binding.btnCopyQuote.setOnClickListener {
             val q = currentQuote ?: return@setOnClickListener
             copyText(formatQuoteForShare(q))
@@ -137,23 +156,65 @@ class YanyinActivity : AppCompatActivity() {
     }
 
     private fun loadQuote() {
-        binding.progressQuote.visibility = View.VISIBLE
-        binding.btnNextQuote.isEnabled = false
-        lifecycleScope.launch {
-            runCatching { repository.fetchHitokoto(selectedCatCode) }
-                .onSuccess { q ->
-                    currentQuote = q
-                    binding.tvQuoteBadge.text = q.category
-                    binding.tvQuoteBody.text = q.text
-                    binding.tvQuoteMeta.text = buildQuoteMeta(q)
-                    renderQuoteFavoriteState(PreferencesManager.isQuoteFavorited(this@YanyinActivity, q))
-                }
-                .onFailure {
-                    Toast.makeText(this@YanyinActivity, "语录获取失败", Toast.LENGTH_SHORT).show()
-                }
-            binding.progressQuote.visibility = View.GONE
-            binding.btnNextQuote.isEnabled = true
+        request?.cancel()
+        request = null
+        binding.btnNextQuote.isEnabled = true
+        binding.progressQuote.visibility = View.GONE
+        deck.select(selectedCatCode)
+        if (selectedCatCode.isEmpty()) {
+            turn(1)
+        } else {
+            binding.progressQuote.visibility = View.VISIBLE
+            binding.btnNextQuote.isEnabled = false
+            binding.tvQuoteBody.text = "正在翻开新的一页…"
+            binding.tvQuoteMeta.text = ""
+            binding.folio.text = ""
+            binding.previous.visibility = View.INVISIBLE
+            binding.tvQuoteBadge.text = repository.quoteCategories.firstOrNull { it.code == selectedCatCode }?.label
+            request = lifecycleScope.launch {
+                deck.pending = fetchPage()
+                binding.progressQuote.visibility = View.GONE
+                binding.btnNextQuote.isEnabled = true
+                if (deck.pending == null) Toast.makeText(this@YanyinActivity, "这一栏暂时不可用，先读一首诗", Toast.LENGTH_SHORT).show()
+                request = null
+                turn(1)
+            }
         }
+    }
+
+    private suspend fun fetchPage(): QuoteItem? = try {
+        repository.fetchHitokoto(selectedCatCode).takeIf { it.text.isNotBlank() }
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (_: Exception) { null }
+
+    private fun prefetch() {
+        if (request?.isActive == true || deck.pending != null) return
+        request = lifecycleScope.launch { deck.pending = fetchPage() }
+    }
+
+    private fun turn(step: Int): Boolean {
+        if (!binding.btnNextQuote.isEnabled) return false
+        val page = if (step < 0) deck.previous() else deck.next {
+            Anthology.verses.filterNot { it.id == currentQuote?.id }.random().copy(category = "诗词选集")
+        }
+        if (page == null) {
+            Toast.makeText(this, "已到第一页", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        showQuote(page)
+        prefetch()
+        return true
+    }
+
+    private fun showQuote(q: QuoteItem) {
+        binding.previous.visibility = if (deck.canGoBack) View.VISIBLE else View.INVISIBLE
+        binding.tvQuoteBadge.text = q.category.ifBlank { "碎语" }
+        binding.tvQuoteBody.text = if (q.id.startsWith("verse-")) q.text.replace("，", "，\n") else q.text
+        binding.tvQuoteMeta.text = buildQuoteMeta(q)
+        binding.folio.text = "—  ${deck.number.toString().padStart(2, '0')}  —"
+        binding.quoteScroll.scrollTo(0, 0)
+        renderQuoteFavoriteState(PreferencesManager.isQuoteFavorited(this, q))
     }
 
     private fun buildQuoteMeta(q: QuoteItem): String {
@@ -167,6 +228,7 @@ class YanyinActivity : AppCompatActivity() {
         "「${q.text}」\n${buildQuoteMeta(q)}"
 
     private fun renderQuoteFavoriteState(fav: Boolean) {
+        binding.btnFavQuote.contentDescription = if (fav) "取消收藏" else "收藏"
         binding.btnFavQuote.setImageResource(
             if (fav) R.drawable.ic_vec_favorite else R.drawable.ic_vec_favorite_border
         )
@@ -328,15 +390,14 @@ class YanyinActivity : AppCompatActivity() {
             if (q.source.isNotBlank()) "$preview  — ${q.source}" else preview
         }.toTypedArray()
 
-        MaterialAlertDialogBuilder(this)
+        GlassDialog(this)
             .setTitle("已收藏语录 (${favs.size})")
             .setItems(labels) { _, which ->
                 val picked = favs[which]
-                currentQuote = picked
-                binding.tvQuoteBadge.text = picked.category.ifBlank { "收藏" }
-                binding.tvQuoteBody.text = picked.text
-                binding.tvQuoteMeta.text = buildQuoteMeta(picked)
-                renderQuoteFavoriteState(true)
+                request?.cancel()
+                binding.btnNextQuote.isEnabled = true
+                binding.progressQuote.visibility = View.GONE
+                showQuote(deck.append(picked))
                 binding.tabLayout.getTabAt(0)?.select()
             }
             .setNegativeButton("关闭", null)

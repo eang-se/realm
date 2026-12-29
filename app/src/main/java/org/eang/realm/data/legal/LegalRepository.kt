@@ -26,6 +26,7 @@ object LegalRepository {
         if (!cached.isNullOrBlank()) {
             runCatching { parseJson(cached, isRemoteSynced = false) }
                 .getOrNull()
+                ?.takeIf { it.version > RealmLegalDocs.LEGAL_VERSION }
                 ?.let { return it }
         }
         return bundledFallback()
@@ -39,6 +40,9 @@ object LegalRepository {
         return runCatching {
             val raw = NetworkClient.getString("$endpoint?t=${System.currentTimeMillis()}", client)
             val parsed = parseJson(raw, isRemoteSynced = true)
+            val local = getLocalOrCached(context)
+            if (parsed.version <= local.version || JSONObject(raw).optJSONArray("sections")?.length() == 0)
+                return@runCatching local
             PreferencesManager.saveCachedLegalJson(context, raw)
             parsed
         }.getOrElse {

@@ -7,7 +7,7 @@
     <string name="yanyin_title">言音</string>
     <string name="yiyou_title">弋游</string>
     <string name="hanqi_title">函启</string>
-    <string name="fenfan_title">纷繁</string>
+    <string name="fenfan_title">新番表</string>
     <string name="tools_title">工具箱</string>
     <string name="about_title">设置与关于</string>
     <string name="browser_title">浏览</string>
@@ -16,7 +16,7 @@
     <string name="title_yiyou">弋游</string>
     <string name="title_yanyin">言音</string>
     <string name="title_tools">工具箱</string>
-    <string name="title_fenfan">纷繁</string>
+    <string name="title_fenfan">新番表</string>
     <string name="title_hanqi">函启</string>
     <string name="cd_toggle_theme">切换深浅主题</string>
     <string name="cd_about">详情与设置</string>

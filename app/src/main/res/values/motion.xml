@@ -1,0 +1,6 @@
+<resources>
+    <style name="RealmDialogMotion" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/glass_in</item>
+        <item name="android:windowExitAnimation">@anim/glass_out</item>
+    </style>
+</resources>

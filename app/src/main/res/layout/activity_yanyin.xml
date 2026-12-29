@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/surfacePage"
+    android:background="@android:color/transparent"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.AppBarLayout
@@ -61,14 +61,17 @@
                     app:singleSelection="true" />
             </HorizontalScrollView>
 
-            <FrameLayout
+            <org.eang.realm.ui.yanyin.LeafCard
+                android:id="@+id/leaf"
+                android:contentDescription="轻触或向左翻到下一页，向右翻回上一页"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_marginTop="16dp"
                 android:layout_marginBottom="16dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_quote_card"
-                android:padding="26dp">
+                android:padding="22dp"
+                android:elevation="4dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -80,10 +83,17 @@
                     android:textSize="64sp"
                     android:textStyle="bold" />
 
+                <ScrollView
+                    android:id="@+id/quoteScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginTop="36dp"
+                    android:layout_marginBottom="52dp"
+                    android:fillViewport="true">
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center"
+                    android:gravity="center_vertical"
                     android:orientation="vertical">
 
                     <TextView
@@ -105,10 +115,10 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="18dp"
-                        android:lineSpacingMultiplier="1.55"
+                        android:lineSpacingMultiplier="1.36"
                         android:text="正在拾取一言…"
                         android:textColor="@color/textColorPrimary"
-                        android:textIsSelectable="true"
+                        android:fontFamily="serif"
                         android:textSize="20sp" />
 
                     <TextView
@@ -121,13 +131,34 @@
                         android:textSize="13sp" />
                 </LinearLayout>
 
+                </ScrollView>
+                <ImageButton
+                    android:id="@+id/previous"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:padding="12dp"
+                    android:layout_gravity="bottom|start"
+                    android:background="@drawable/bg_pill_subtle"
+                    android:src="@drawable/ic_vec_arrow_back"
+                    app:tint="@color/accentYanyin"
+                    android:visibility="invisible"
+                    android:contentDescription="上一页" />
+                <TextView
+                    android:id="@+id/folio"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|end"
+                    android:layout_marginBottom="12dp"
+                    android:textSize="12sp"
+                    android:letterSpacing="0.12"
+                    android:textColor="@color/textColorSecondary"/>
                 <ProgressBar
                     android:id="@+id/progressQuote"
                     android:layout_width="32dp"
                     android:layout_height="32dp"
                     android:layout_gravity="bottom|start"
                     android:visibility="gone" />
-            </FrameLayout>
+            </org.eang.realm.ui.yanyin.LeafCard>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -141,10 +172,11 @@
                     android:layout_height="48dp"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1.4"
-                    android:text="换一句"
+                    android:text="下一页"
+                    android:paddingStart="4dp" android:paddingEnd="4dp"
                     app:backgroundTint="@color/accentYanyin"
                     app:cornerRadius="16dp"
-                    app:icon="@drawable/ic_vec_refresh"
+                    app:icon="@drawable/ic_vec_arrow_forward"
                     app:iconGravity="textStart" />
 
                 <com.google.android.material.button.MaterialButton
@@ -155,6 +187,7 @@
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:text="复制"
+                    android:paddingStart="4dp" android:paddingEnd="4dp"
                     app:cornerRadius="16dp"
                     app:icon="@drawable/ic_vec_copy"
                     app:iconGravity="textStart" />
@@ -457,7 +490,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="免登录触屏即兴电子节拍与视觉动效"
+                                android:text="触屏演奏与光影互动"
                                 android:textColor="@color/textColorSecondary"
                                 android:textSize="12sp" />
                         </LinearLayout>

@@ -40,7 +40,7 @@ data class Entry(
 
 object Library {
     private fun store(c: Context) = c.getSharedPreferences("realm_library", Context.MODE_PRIVATE)
-    val defaults = listOf("tools", "hanqi", "gallery", "downloads")
+    val defaults = listOf("tools", "fenfan", "gallery", "downloads")
     val tabs = listOf("单位换算", "随机决策", "科学计算", "编码文本", "进制色值", "日期倒数", "番茄专注")
     private val tips = listOf("长度、温度、质量与存储", "抽号、抛硬币、随机选择", "计算器 · 三角函数与表达式",
         "Base64、URL、哈希与字数统计", "RGB、HEX 调色板与进制转换", "日期间隔与天数推算", "番茄钟 · 倒计时与休息")
@@ -50,15 +50,15 @@ object Library {
         Entry("yitu", "一图", "壁纸与插画", R.drawable.emoji_camera_with_flash),
         Entry("yiyou", "弋游", "游戏大厅", R.drawable.emoji_video_game),
         Entry("yanyin", "言音", "阅读与声音", R.drawable.emoji_headphone),
-        Entry("fenfan", "纷繁", "番剧放映室", R.drawable.emoji_popcorn),
+        Entry("hanqi", "函启", "在线工具", R.drawable.emoji_globe_with_meridians),
         Entry("tools", "工具箱", "离线实用工具", R.drawable.emoji_wrench),
-        Entry("hanqi", "函启", "在线工具与自定义网址", R.drawable.emoji_globe_with_meridians),
+        Entry("fenfan", "新番表", "季度排期与在追", R.drawable.emoji_calendar),
         Entry("gallery", "本地图库", "查看已保存的图片", R.drawable.emoji_artist_palette),
         Entry("downloads", "下载管理", "查看进度、重试与打开文件", R.drawable.emoji_rocket),
         Entry("essay", "诗文阅读", "今日诗词与短文", R.drawable.emoji_open_book),
         Entry("sound", "环境音", "怡音 · 离线白噪声", R.drawable.emoji_headphone),
         Entry("cache", "缓存管理", "清理缓存与调整空间上限", R.drawable.emoji_wrench),
-        Entry("about", "设置与关于", "外观、启动密码、更新与协议", R.drawable.emoji_compass)
+        Entry("about", "设置与关于", "启动密码、缓存、更新与协议", R.drawable.emoji_compass)
     ) + tabs.mapIndexed { i, title -> Entry("tab$i", title, tips[i], icons[i], "离线工具") }
 
     fun iconStyle(entry: Entry): EntryIconStyle = when {
@@ -105,13 +105,21 @@ object Library {
     }
     fun recent(c: Context) = store(c).getString("recent", "").orEmpty().split(',').filter { it.isNotEmpty() }
     fun record(c: Context, id: String) {
-        if (!historyEnabled(c)) return
-        val ids = (listOf(id) + recent(c)).distinct().take(30)
+        if (!historyEnabled(c) || id in listOf("about","cache")) return
+        val parent = when {
+            id.startsWith("tab") -> "tools"
+            id.startsWith("link_") -> "hanqi"
+            YiyouRepository.games.any { it.id == id } -> "yiyou"
+            id in listOf("essay", "sound") -> "yanyin"
+            else -> ""
+        }
+        val ids = (listOf(id) + recent(c)).filterNot { it == parent }.distinct().take(30)
         store(c).edit().putString("recent", ids.joinToString(",")).apply()
     }
     fun clear(c: Context) = store(c).edit().remove("recent").apply()
+    fun pinnable(entries: List<Entry>) = entries.filterNot { it.id in setOf("yitu", "yiyou", "yanyin", "hanqi", "about", "cache") }
     fun shortcuts(c: Context, entries: List<Entry>): List<Entry> {
-        val index = entries.associateBy { it.id }
+        val index = pinnable(entries).associateBy { it.id }
         return (store(c).getString("pins", "").orEmpty().split(',') + defaults)
             .distinct().mapNotNull(index::get).take(4)
     }
@@ -124,7 +132,22 @@ object Library {
     }
     fun reset(c: Context) = store(c).edit().remove("pins").apply()
 
+    private fun mergeLegacyTools(c: Context) {
+        val data = store(c)
+        if (data.getBoolean("mergedTools", false)) return
+        val aliases = mapOf("link_native_unit" to "tab0", "link_native_random" to "tab1")
+        val edits = data.edit()
+        for (key in listOf("recent", "pins")) {
+            val ids = data.getString(key, null) ?: continue
+            edits.putString(key, ids.split(',').map { aliases[it] ?: it }.distinct().joinToString(","))
+        }
+        val old = Prefs.getHanqiFavoriteIds(c)
+        val stars = favorites(c) + aliases.filterKeys { it.removePrefix("link_") in old }.values
+        edits.putStringSet("stars", stars).putBoolean("mergedTools", true).apply()
+    }
+
     fun catalog(c: Context): List<Entry> {
+        mergeLegacyTools(c)
         val stars = favorites(c)
         val sites = Prefs.getHanqiFavoriteIds(c)
         return base.map { it.copy(saved = it.id in stars) } +

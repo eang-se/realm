@@ -10,7 +10,7 @@ import android.widget.GridLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import org.eang.realm.R
 import org.eang.realm.core.storage.PreferencesManager
 import org.eang.realm.core.ui.SystemBarsHelper
@@ -119,13 +119,13 @@ class Game2048Activity : AppCompatActivity() {
         renderBoard()
         if (!winNotified && engine.hasReached2048()) {
             winNotified = true
-            MaterialAlertDialogBuilder(this)
+            GlassDialog(this)
                 .setTitle("达成 2048")
                 .setMessage("当前得分 ${engine.score}，可继续挑战更高分。")
                 .setPositiveButton("继续", null)
                 .show()
         } else if (engine.isGameOver()) {
-            MaterialAlertDialogBuilder(this)
+            GlassDialog(this)
                 .setTitle("游戏结束")
                 .setMessage("本局得分：${engine.score}")
                 .setPositiveButton("再来一局") { _, _ ->

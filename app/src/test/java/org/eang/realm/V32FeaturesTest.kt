@@ -3,7 +3,6 @@ package org.eang.realm
 import org.eang.realm.core.download.RealmDownloadManager
 import org.eang.realm.data.legal.LegalRepository
 import org.eang.realm.data.legal.RealmLegalDocs
-import org.eang.realm.data.repository.FenfanRepository
 import org.eang.realm.data.repository.HanqiRepository
 import org.eang.realm.data.repository.YiyouRepository
 import org.eang.realm.ui.tools.ExpressionEvaluator
@@ -51,37 +50,6 @@ class V32FeaturesTest {
         assertTrue(ms.isRevealed(5, 4))
         assertTrue(ms.toggleFlag(0, 0))
         assertEquals(13, ms.flagsRemaining())
-    }
-
-    @Test
-    fun ageAnimeParser_extractsHomeDetailAndPlayerIframe() {
-        val repo = FenfanRepository()
-        val homeHtml = """
-            <div class="video_item">
-              <div class="video_item--image"><img data-original="https://img.example.com/c1.jpg" /><span class="video_item--info">第12集</span></div>
-              <div class="video_item-title"><a href="http://www.agedm.io/detail/20260159">轻松熊</a></div>
-            </div>
-            <div class="tab-pane" id="week-1-pane"><ul><li><a href="/detail/20260307">来自远方</a><div class="title_sub">00:00 第12集</div></li></ul></div>
-        """.trimIndent()
-        val home = repo.parseHomeHtml(homeHtml, "https://www.age.tv")
-        assertEquals(1, home.recentAnime.size)
-        assertEquals("20260159", home.recentAnime.first().id)
-        assertEquals("轻松熊", home.recentAnime.first().title)
-        assertEquals(1, home.weeklySchedule[1]?.size)
-
-        val detailHtml = """
-            <h2 class="video_detail_title">轻松熊</h2>
-            <div class="video_detail_desc">治愈番剧<br/>第二行</div>
-            <button data-bs-target="#playlist-source-xigua">VIP 西瓜</button>
-            <div id="playlist-source-xigua"><ul><li><a href="/play/20260159/1/1" class="video_detail_spisode_link">第01集</a></li></ul></div>
-        """.trimIndent()
-        val detail = repo.parseDetailHtml("20260159", detailHtml)
-        assertEquals("轻松熊", detail.title)
-        assertEquals(1, detail.playLines.size)
-        assertEquals("/play/20260159/1/1", detail.playLines.first().episodes.first().playPath)
-
-        val iframe = repo.parsePlayerIframeUrl("""<iframe src="https://player.example.com/?url=abc&amp;v=1"></iframe>""")
-        assertEquals("https://player.example.com/?url=abc&v=1", iframe)
     }
 
     @Test

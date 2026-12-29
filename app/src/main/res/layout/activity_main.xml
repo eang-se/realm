@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_home_atmosphere">
+    android:background="@android:color/transparent">
 
     <!-- Page 1: Home -->
     <androidx.core.widget.NestedScrollView
@@ -26,7 +26,7 @@
                 android:layout_height="wrap_content"
                 android:background="@color/sky">
 
-                <ImageView
+                <org.eang.realm.core.ui.CoverImage
                     android:id="@+id/cover"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
@@ -84,24 +84,13 @@
                             android:layout_weight="1" />
 
                         <ImageButton
-                            android:id="@+id/searchButton"
-                            style="@style/HomeAction"
-                            android:contentDescription="搜索全部功能"
-                            android:src="@drawable/ic_vec_search" />
-
-                        <ImageButton
                             android:id="@+id/changeCover"
                             style="@style/HomeAction"
                             android:layout_marginStart="8dp"
-                            android:contentDescription="更换封面"
+                            android:contentDescription="全屏预览封面"
                             android:padding="10dp"
                             android:src="@drawable/nav_art" />
 
-                        <ImageButton
-                            android:id="@+id/themeButton"
-                            style="@style/HomeAction"
-                            android:layout_marginStart="8dp"
-                            android:contentDescription="@string/cd_toggle_theme" />
                     </LinearLayout>
 
                     <!-- Editorial Greeting -->
@@ -109,9 +98,9 @@
                         android:id="@+id/dateLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="52dp"
+                        android:layout_marginTop="118dp"
                         android:letterSpacing="0.06"
-                        android:textColor="#CCF0F6FF"
+                        android:textColor="#FFFFFFFF"
                         android:textSize="12sp" />
 
                     <TextView
@@ -127,10 +116,11 @@
                         android:textStyle="bold" />
 
                     <!-- Translucent Daily Quote Glass Strip -->
-                    <LinearLayout
+                    <org.eang.realm.core.ui.FrostedQuote
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="12dp"
+                        android:id="@+id/quoteGlass"
                         android:background="@drawable/bg_hero_quote_glass"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -139,37 +129,41 @@
                         android:paddingEnd="8dp"
                         android:paddingBottom="10dp">
 
-                        <TextView
-                            android:id="@+id/quote"
+                        <LinearLayout
+                            android:id="@+id/verse"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:lineSpacingExtra="2dp"
-                            android:maxLines="2"
-                            android:textColor="#F0FFFFFF"
-                            android:textSize="13sp" />
-
+                            android:minHeight="52dp"
+                            android:gravity="center_vertical"
+                            android:orientation="vertical">
+                            <TextView
+                                android:id="@+id/quote"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="serif"
+                                android:lineSpacingExtra="3dp"
+                                android:textColor="#FFFFFF"
+                                android:textSize="16sp"/>
+                            <TextView
+                                android:id="@+id/credit"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:textColor="#DEF5FAFF"
+                                android:textSize="12sp"/>
+                        </LinearLayout>
                         <ImageButton
                             android:id="@+id/likeQuote"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_marginStart="6dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="收藏语录"
-                            android:padding="8dp"
+                            android:padding="12dp"
                             app:tint="#E6FFFFFF" />
 
-                        <ImageButton
-                            android:id="@+id/nextQuote"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="换一句"
-                            android:padding="8dp"
-                            android:src="@drawable/ic_vec_refresh"
-                            app:tint="#E6FFFFFF" />
-                    </LinearLayout>
+                    </org.eang.realm.core.ui.FrostedQuote>
                 </LinearLayout>
             </FrameLayout>
 
@@ -183,18 +177,6 @@
                 android:paddingEnd="16dp"
                 android:paddingBottom="16dp">
 
-                <LinearLayout style="@style/HomeLine">
-
-                    <TextView
-                        style="@style/SectionTitle"
-                        android:text="探索频道" />
-
-                    <TextView
-                        android:id="@+id/allLink"
-                        style="@style/SectionLink"
-                        android:text="全部功能  ›" />
-                </LinearLayout>
-
                 <LinearLayout
                     android:id="@+id/channels"
                     android:layout_width="match_parent"
@@ -204,32 +186,28 @@
 
                 <LinearLayout
                     style="@style/HomeLine"
-                    android:layout_marginTop="14dp">
-
-                    <TextView
-                        style="@style/SectionTitle"
-                        android:text="常用入口" />
-
-                    <TextView
-                        android:id="@+id/editLink"
-                        style="@style/SectionLink"
-                        android:text="自定义  ›" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/shortcuts"
-                    style="@style/HomeLine"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="10dp"
                     android:background="@drawable/bg_list_item"
                     android:baselineAligned="false"
                     android:paddingStart="4dp"
-                    android:paddingEnd="4dp" />
-
-                <LinearLayout
-                    android:id="@+id/recent"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
+                    android:paddingEnd="4dp">
+                    <LinearLayout
+                        android:id="@+id/shortcuts"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="horizontal"
+                        android:baselineAligned="false"/>
+                    <ImageButton
+                        android:id="@+id/editLink"
+                        android:layout_width="44dp"
+                        android:layout_height="56dp"
+                        android:padding="12dp"
+                        android:contentDescription="自定义常用入口"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@drawable/ic_vec_tune"
+                        app:tint="@color/textColorSecondary"/>
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
@@ -277,6 +255,8 @@
 
             <EditText
                 android:id="@+id/search"
+                android:hint="搜索功能、游戏、网站"
+                android:importantForAutofill="no"
                 android:layout_width="0dp"
                 android:layout_height="46dp"
                 android:layout_weight="1"
@@ -326,7 +306,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:lineSpacingExtra="6dp"
-            android:padding="36dp"
+            android:padding="48dp"
             android:textColor="@color/textColorSecondary"
             android:textSize="14sp"
             android:visibility="gone" />
@@ -341,7 +321,19 @@
             android:paddingBottom="96dp" />
     </LinearLayout>
 
-    <!-- Sleek Floating Pill Bottom Navigation Dock -->
+    <LinearLayout
+        android:id="@+id/recent"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="82dp"
+        android:elevation="5dp"
+        android:visibility="gone"/>
+
     <FrameLayout
         android:id="@+id/navDock"
         android:layout_width="match_parent"
@@ -351,7 +343,6 @@
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="10dp"
         android:background="@drawable/bg_floating_dock"
-        android:clipToOutline="true"
         android:elevation="8dp">
 
         <com.google.android.material.bottomnavigation.BottomNavigationView

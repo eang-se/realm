@@ -40,7 +40,7 @@ object CacheManager {
         val imageDir = File(context.cacheDir, "image_cache")
         val shareDir = File(context.cacheDir, "shared_images")
         val webDir1 = File(context.cacheDir, "WebView")
-        val webDir2 = File(context.dataDir, "app_webview")
+        val webDir2 = File(context.applicationInfo.dataDir, "app_webview")
         val apkDir = File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "apk")
 
         val imageBytes = dirSize(imageDir)
@@ -69,8 +69,8 @@ object CacheManager {
 
     suspend fun clearWebViewCache(context: Context) = withContext(Dispatchers.IO) {
         deleteDirContents(File(context.cacheDir, "WebView"))
-        deleteDirContents(File(context.dataDir, "app_webview/Default/Cache"))
-        deleteDirContents(File(context.dataDir, "app_webview/Cache"))
+        deleteDirContents(File(context.applicationInfo.dataDir, "app_webview/Default/Cache"))
+        deleteDirContents(File(context.applicationInfo.dataDir, "app_webview/Cache"))
     }
 
     suspend fun clearCookiesAndSiteData() = withContext(Dispatchers.Main) {

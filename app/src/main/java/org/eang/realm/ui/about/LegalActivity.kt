@@ -38,20 +38,18 @@ class LegalActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
-        // Render cached/bundled immediately, then sync live from project.eang.fun/realm/legal.json
         renderBundle(LegalRepository.getLocalOrCached(this))
-        syncFromServer(showToast = false)
     }
 
     private fun syncFromServer(showToast: Boolean) {
-        binding.toolbar.subtitle = "正在实时同步云端协议…"
+        binding.toolbar.subtitle = "检查协议版本…"
         lifecycleScope.launch {
             val live = LegalRepository.fetchLive(this@LegalActivity)
             renderBundle(live)
             if (showToast) {
                 Toast.makeText(
                     this@LegalActivity,
-                    if (live.isRemoteSynced) "已同步云端最新协议" else "网络不可用，显示本地缓存版本",
+                    if (live.isRemoteSynced) "已同步云端最新协议" else "继续显示本机版本",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -61,9 +59,9 @@ class LegalActivity : AppCompatActivity() {
     private fun renderBundle(bundle: LegalDocumentBundle) {
         currentBundle = bundle
         binding.toolbar.subtitle = if (bundle.isRemoteSynced) {
-            "云端实时同步 · ${bundle.effectiveDate}"
+            "已更新 · ${bundle.effectiveDate}"
         } else {
-            "离线缓存版本 · ${bundle.effectiveDate}"
+            "本机版本 · ${bundle.effectiveDate}"
         }
 
         val chipGroup = binding.sectionChipGroup
@@ -132,7 +130,7 @@ class LegalActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_legal, menu)
-        menu.add(0, 701, 0, "刷新云端协议").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        menu.add(0, 701, 0, "检查协议更新").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         return true
     }
 

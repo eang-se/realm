@@ -96,39 +96,6 @@ data class GameItem(
     val needsGamepad: Boolean = false
 )
 
-data class FenfanNotice(
-    val enabled: Boolean,
-    val ageMainUrl: String,
-    val announcement: String
-)
-
-data class AnimeCard(
-    val id: String,
-    val title: String,
-    val coverUrl: String,
-    val badge: String = "",
-    val subtitle: String = ""
-)
-
-data class AnimeEpisode(
-    val title: String,
-    val playPath: String
-)
-
-data class AnimePlayLine(
-    val name: String,
-    val episodes: List<AnimeEpisode>
-)
-
-data class AnimeDetail(
-    val id: String,
-    val title: String,
-    val coverUrl: String,
-    val description: String,
-    val metaLines: List<String>,
-    val playLines: List<AnimePlayLine>
-)
-
 data class QuickSite(
     val title: String,
     val subtitle: String,

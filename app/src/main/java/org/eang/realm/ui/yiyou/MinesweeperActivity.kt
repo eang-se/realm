@@ -17,7 +17,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import org.eang.realm.R
 import org.eang.realm.core.ui.SystemBarsHelper
 
@@ -52,7 +52,7 @@ class MinesweeperActivity : AppCompatActivity() {
         val dp = resources.displayMetrics.density
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ContextCompat.getColor(this@MinesweeperActivity, R.color.surfacePage))
+
         }
 
         val appBar = AppBarLayout(this).apply {
@@ -256,7 +256,7 @@ class MinesweeperActivity : AppCompatActivity() {
         if (engine.gameOver) {
             timerRunning = false
             timerHandler.removeCallbacks(tickRunnable)
-            MaterialAlertDialogBuilder(this)
+            GlassDialog(this)
                 .setTitle(if (engine.won) "扫雷成功" else "踩到地雷")
                 .setMessage(if (engine.won) "用时 ${elapsedSec} 秒，全部安全排雷！" else "再试一次吧。")
                 .setPositiveButton("再来一局") { _, _ -> startNewGame() }

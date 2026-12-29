@@ -3,18 +3,18 @@
     <!-- 玉岫清雾 · Refined Atmospheric Minimalist Light Palette -->
     <color name="windowBackground">#F4F6F9</color>
     <color name="surfacePage">#F4F6F9</color>
-    <color name="surfaceCard">#FFFFFFFF</color>
-    <color name="surfaceCardVariant">#ECEFF4</color>
-    <color name="surfaceStroke">#E2E7EF</color>
-    <color name="bottomBarBackground">#FAFFFFFF</color>
+    <color name="surfaceCard">#BBFFFFFF</color>
+    <color name="surfaceCardVariant">#AEE6F3FB</color>
+    <color name="surfaceStroke">#CEFFFFFF</color>
+    <color name="bottomBarBackground">#ECF6FCFF</color>
     <color name="imagePlaceholder">#E4EAEF</color>
 
-    <color name="textColorPrimary">#161E29</color>
-    <color name="textColorSecondary">#626E7F</color>
+    <color name="textColorPrimary">#142A3C</color>
+    <color name="textColorSecondary">#475E72</color>
     <color name="dividerColor">#E5EAF1</color>
 
     <!-- 深黛青 Deep Mineral Slate-Teal Brand -->
-    <color name="brandPrimary">#1E5B74</color>
+    <color name="brandPrimary">#0E6485</color>
     <color name="brandOnPrimary">#FFFFFFFF</color>
     <color name="brandPrimaryContainer">#E1EFF5</color>
     <color name="brandOnPrimaryContainer">#113B4D</color>

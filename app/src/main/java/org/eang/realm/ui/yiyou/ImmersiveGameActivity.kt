@@ -34,7 +34,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import org.eang.realm.data.repository.YiyouRepository
 import org.eang.realm.ui.browser.BrowserActivity
 import org.eang.realm.ui.browser.BrowserUrlUtils
@@ -572,7 +572,7 @@ class ImmersiveGameActivity : AppCompatActivity() {
         val sheet = ScrollView(this).apply { addView(grid) }
         wrapper.addView(sheet)
 
-        val dialog = MaterialAlertDialogBuilder(this)
+        val dialog = GlassDialog(this)
             .setView(wrapper)
             .setOnDismissListener { enterImmersiveMode() }
             .create()
@@ -629,7 +629,7 @@ class ImmersiveGameActivity : AppCompatActivity() {
     }
 
     private fun confirm(title: String, action: () -> Unit) {
-        MaterialAlertDialogBuilder(this).setTitle(title).setMessage("未保存的进度可能丢失。")
+        GlassDialog(this).setTitle(title).setMessage("未保存的进度可能丢失。")
             .setPositiveButton("确定") { _, _ -> action() }.setNegativeButton("取消", null).show()
     }
 
@@ -638,7 +638,7 @@ class ImmersiveGameActivity : AppCompatActivity() {
         val items = mutableListOf<Pair<String, () -> Unit>>()
         items += "手柄方案    ${scheme.title}" to {
             val schemes = Controls.entries.filter { it != Controls.WEB || isEngine() }
-            MaterialAlertDialogBuilder(this).setTitle("手柄方案")
+            GlassDialog(this).setTitle("手柄方案")
                 .setSingleChoiceItems(schemes.map { it.title }.toTypedArray(), schemes.indexOf(scheme)) { dialog, i ->
                     scheme = schemes[i]
                     options.edit().putString("scheme", scheme.name).apply()
@@ -683,7 +683,7 @@ class ImmersiveGameActivity : AppCompatActivity() {
         }
         game?.let { item ->
             items += "操作说明" to {
-                MaterialAlertDialogBuilder(this).setTitle(item.title).setMessage(
+                GlassDialog(this).setTitle(item.title).setMessage(
                     item.profile().hint +
                         "\n\n• 左侧方向盘支持滑动 8 向连控，右侧支持多指同按。\n• 按返回键或轻点悬浮球打开控制台，拖动悬浮球可吸附至边缘。"
                 ).setPositiveButton("知道了", null).show()

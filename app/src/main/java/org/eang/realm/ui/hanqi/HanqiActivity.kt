@@ -21,7 +21,10 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
+import org.eang.realm.core.ui.validated
+import org.eang.realm.core.ui.revealSoftly
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import android.text.InputType
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -34,7 +37,6 @@ import org.eang.realm.data.model.HanqiTool
 import org.eang.realm.data.repository.HanqiRepository
 import org.eang.realm.databinding.ActivityHanqiBinding
 import org.eang.realm.ui.browser.BrowserActivity
-import org.eang.realm.ui.tools.ToolsActivity
 import org.eang.realm.ui.yitu.ImageViewerActivity
 import java.util.UUID
 
@@ -54,7 +56,7 @@ class HanqiActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         SystemBarsHelper.applyTopBarInsets(binding.appBarLayout)
-        SystemBarsHelper.applyBottomInsetsPadding(binding.rvTools)
+        SystemBarsHelper.applyBottomInsetsPadding(binding.root)
 
         setSupportActionBar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
@@ -62,15 +64,12 @@ class HanqiActivity : AppCompatActivity() {
         setupCategories()
         setupSearch()
         setupRecycler()
-        refreshList()
         if (savedInstanceState == null && intent.getBooleanExtra("showPid", false)) showPixivPidDialog()
     }
 
     companion object {
         fun launchTool(context: Context, tool: HanqiTool) {
             when (tool.nativeRoute) {
-                HanqiRepository.ROUTE_NATIVE_UNIT -> ToolsActivity.open(context, ToolsActivity.TAB_UNIT)
-                HanqiRepository.ROUTE_NATIVE_RANDOM -> ToolsActivity.open(context, ToolsActivity.TAB_RANDOM)
                 HanqiRepository.ROUTE_NATIVE_PIXIV -> context.startActivity(
                     Intent(context, HanqiActivity::class.java).putExtra("showPid", true))
                 else -> BrowserActivity.open(context, tool.url, tool.title)
@@ -91,6 +90,8 @@ class HanqiActivity : AppCompatActivity() {
                 setOnClickListener {
                     selectedCategory = cat
                     refreshList()
+                    binding.rvTools.scrollToPosition(0)
+                    binding.rvTools.revealSoftly()
                 }
             }
             group.addView(chip)
@@ -117,7 +118,7 @@ class HanqiActivity : AppCompatActivity() {
             },
             onLongPress = { tool ->
                 if (tool.isCustom) {
-                    MaterialAlertDialogBuilder(this)
+                    GlassDialog(this)
                         .setTitle("删除快捷方式")
                         .setMessage("确定删除「${tool.title}」？")
                         .setPositiveButton("删除") { _, _ ->
@@ -133,9 +134,19 @@ class HanqiActivity : AppCompatActivity() {
         binding.rvTools.adapter = adapter
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshList()
+    }
+
     private fun refreshList() {
         favoriteIds = PreferencesManager.getHanqiFavoriteIds(this)
         val allTools = PreferencesManager.getCustomHanqiTools(this) + HanqiRepository.builtInTools
+        val recent = if (selectedCategory == HanqiCategory.ALL && searchQuery.isBlank() && Library.historyEnabled(this)) {
+            val index = allTools.associateBy { "link_" + it.id }
+            Library.recent(this).mapNotNull(index::get)
+        } else emptyList()
+        binding.recentRail.submit("最近", recent, { it.title }, ::openTool)
         val filtered = allTools.filter { tool ->
             val matchCat = when (selectedCategory) {
                 HanqiCategory.ALL -> true
@@ -146,6 +157,10 @@ class HanqiActivity : AppCompatActivity() {
                 tool.title.contains(searchQuery, ignoreCase = true) ||
                 tool.description.contains(searchQuery, ignoreCase = true)
             matchCat && matchQuery
+        }
+        binding.tvEmpty.text = when {
+            searchQuery.isNotBlank() -> "没有找到匹配的工具"
+            else -> "暂无收藏"
         }
         adapter.submit(filtered, favoriteIds)
         binding.tvEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
@@ -169,7 +184,7 @@ class HanqiActivity : AppCompatActivity() {
             isSingleLine = true
         }
         val etPage = EditText(this).apply {
-            hint = "页码（单图留空，多图填 1、2…）"
+            hint = "页码（可选）"
             inputType = InputType.TYPE_CLASS_NUMBER
             isSingleLine = true
         }
@@ -179,7 +194,8 @@ class HanqiActivity : AppCompatActivity() {
         fun buildPixivUrl(): Pair<String, String>? {
             val pid = etPid.text.toString().trim()
             if (pid.isBlank()) {
-                Toast.makeText(this, "请输入 Pixiv 作品 PID", Toast.LENGTH_SHORT).show()
+                etPid.error = "请输入作品编号"
+                etPid.requestFocus()
                 return null
             }
             val page = etPage.text.toString().trim()
@@ -187,28 +203,32 @@ class HanqiActivity : AppCompatActivity() {
             return "https://pixiv.re/$pid$suffix.jpg" to "Pixiv_$pid$suffix"
         }
 
-        MaterialAlertDialogBuilder(this)
+        val dialog = GlassDialog(this)
             .setTitle("Pixiv 作品直达")
             .setView(container)
-            .setPositiveButton("预览原图") { _, _ ->
-                val (url, label) = buildPixivUrl() ?: return@setPositiveButton
-                ImageViewerActivity.open(this, url, label)
-            }
-            .setNeutralButton("直接保存") { _, _ ->
-                val (url, label) = buildPixivUrl() ?: return@setNeutralButton
-                Toast.makeText(this, "正在保存原图…", Toast.LENGTH_SHORT).show()
-                lifecycleScope.launch {
-                    runCatching {
-                        ImageSaver.saveImageToGallery(this@HanqiActivity, url, null, label)
-                    }.onSuccess {
-                        Toast.makeText(this@HanqiActivity, "已保存至相册 Pictures/之境/一图", Toast.LENGTH_SHORT).show()
-                    }.onFailure { err ->
-                        Toast.makeText(this@HanqiActivity, "保存失败：${err.message}", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
+            .setPositiveButton("预览", null)
+            .setNeutralButton("保存", null)
             .setNegativeButton("取消", null)
             .show()
+        dialog.validated {
+            val (url, label) = buildPixivUrl() ?: return@validated false
+            ImageViewerActivity.open(this, url, label)
+            true
+        }
+        dialog.validated(android.content.DialogInterface.BUTTON_NEUTRAL) {
+            val (url, label) = buildPixivUrl() ?: return@validated false
+            Toast.makeText(this, "正在保存原图…", Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch {
+                runCatching {
+                    ImageSaver.saveImageToGallery(this@HanqiActivity, url, null, label)
+                }.onSuccess {
+                    Toast.makeText(this@HanqiActivity, "已保存至相册 Pictures/之境/一图", Toast.LENGTH_SHORT).show()
+                }.onFailure { err ->
+                    Toast.makeText(this@HanqiActivity, "保存失败：${err.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+            true
+        }
     }
 
     private fun showAddCustomToolDialog() {
@@ -222,7 +242,8 @@ class HanqiActivity : AppCompatActivity() {
             isSingleLine = true
         }
         val etUrl = EditText(this).apply {
-            hint = "网址（例如 https://example.com）"
+            hint = "网址或域名"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
         }
         val etDesc = EditText(this).apply {
@@ -233,34 +254,40 @@ class HanqiActivity : AppCompatActivity() {
         container.addView(etUrl)
         container.addView(etDesc)
 
-        MaterialAlertDialogBuilder(this)
-            .setTitle("添加网址快捷方式")
+        val dialog = GlassDialog(this)
+            .setTitle("添加网址")
             .setView(container)
-            .setPositiveButton("添加") { _, _ ->
-                val name = etName.text.toString().trim()
-                val rawUrl = etUrl.text.toString().trim()
-                if (name.isBlank() || rawUrl.isBlank()) {
-                    Toast.makeText(this, "请填写名称与网址", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                val url = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
-                    rawUrl
-                } else {
-                    "https://$rawUrl"
-                }
-                val tool = HanqiTool(
-                    id = "custom_${UUID.randomUUID().toString().take(8)}",
-                    title = name,
-                    description = etDesc.text.toString().trim().ifBlank { url },
-                    url = url,
-                    category = HanqiCategory.CREATIVE,
-                    isCustom = true
-                )
-                PreferencesManager.addCustomHanqiTool(this, tool)
-                refreshList()
-            }
+            .setPositiveButton("添加", null)
             .setNegativeButton("取消", null)
             .show()
+        dialog.validated {
+            val name = etName.text.toString().trim()
+            val rawUrl = etUrl.text.toString().trim()
+            if (name.isBlank()) {
+                etName.error = "请输入名称"
+                etName.requestFocus()
+                return@validated false
+            }
+            val link = (if ("://" in rawUrl) rawUrl else "https://$rawUrl").toHttpUrlOrNull()
+            if (link == null || link.username.isNotEmpty() || link.password.isNotEmpty()) {
+                etUrl.error = "请输入有效的 HTTP 或 HTTPS 网址"
+                etUrl.requestFocus()
+                return@validated false
+            }
+            val url = link.toString()
+            val tool = HanqiTool(
+                id = "custom_${UUID.randomUUID().toString().take(8)}",
+                title = name,
+                description = etDesc.text.toString().trim().ifBlank { url },
+                url = url,
+                category = HanqiCategory.CREATIVE,
+                isCustom = true
+            )
+            PreferencesManager.addCustomHanqiTool(this, tool)
+            binding.etSearch.text?.clear()
+            binding.categoryChipGroup.getChildAt(0).performClick()
+            true
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -301,7 +328,7 @@ class HanqiActivity : AppCompatActivity() {
             val tool = items[position]
             val ctx = holder.itemView.context
             holder.tvCategory.text = if (tool.nativeRoute != null) {
-                "本地"
+                "作品检索"
             } else if (tool.isCustom) {
                 "自定义"
             } else {

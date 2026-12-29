@@ -20,7 +20,7 @@ import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import kotlinx.coroutines.launch
 import org.eang.realm.R
 import org.eang.realm.core.download.RealmDownloadManager
@@ -48,7 +48,7 @@ class LocalGalleryActivity : AppCompatActivity() {
         val dp = resources.displayMetrics.density
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ContextCompat.getColor(this@LocalGalleryActivity, R.color.surfacePage))
+
         }
 
         val appBar = AppBarLayout(this).apply {
@@ -129,7 +129,7 @@ class LocalGalleryActivity : AppCompatActivity() {
                 ImageViewerActivity.open(this, item.uriString, item.displayName, isLocal = true)
             },
             onLongClick = { item ->
-                MaterialAlertDialogBuilder(this)
+                GlassDialog(this)
                     .setTitle("删除本地图片")
                     .setMessage("确定删除「${item.displayName}」（${RealmDownloadManager.formatBytes(item.sizeBytes)}）？")
                     .setPositiveButton("删除") { _, _ ->

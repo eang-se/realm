@@ -9,8 +9,6 @@ import org.eang.realm.data.model.HanqiTool
  */
 object HanqiRepository {
 
-    const val ROUTE_NATIVE_UNIT = "native://unit_converter"
-    const val ROUTE_NATIVE_RANDOM = "native://randomizer"
     const val ROUTE_NATIVE_PIXIV = "native://pixiv_dl"
 
     val builtInTools: List<HanqiTool> = listOf(
@@ -18,7 +16,7 @@ object HanqiRepository {
         HanqiTool(
             id = "pixiv_pid",
             title = "Pixiv 作品直达",
-            description = "免登输入 PID 直接预览与保存原图",
+            description = "输入作品编号，预览或保存原图",
             url = "",
             category = HanqiCategory.IMAGE,
             nativeRoute = ROUTE_NATIVE_PIXIV
@@ -26,7 +24,7 @@ object HanqiRepository {
         HanqiTool(
             id = "trace_moe",
             title = "番剧识图 trace.moe",
-            description = "上传截图免登定位番剧名与精确时间点",
+            description = "上传截图定位番剧名与精确时间点",
             url = "https://trace.moe/",
             category = HanqiCategory.IMAGE
         ),
@@ -119,17 +117,9 @@ object HanqiRepository {
             category = HanqiCategory.MATH
         ),
         HanqiTool(
-            id = "native_unit",
-            title = "离线单位换算",
-            description = "长度、质量、温度、存储零流量换算",
-            url = "",
-            category = HanqiCategory.MATH,
-            nativeRoute = ROUTE_NATIVE_UNIT
-        ),
-        HanqiTool(
             id = "numberempire",
             title = "数字帝国",
-            description = "免登微积分求导、方程求解与矩阵计算",
+            description = "微积分求导、方程求解与矩阵计算",
             url = "https://zh.numberempire.com/",
             category = HanqiCategory.MATH
         ),
@@ -139,14 +129,6 @@ object HanqiRepository {
             description = "ConvertWorld 全品类度量与汇率参考",
             url = "https://www.convertworld.com/zh-hans/",
             category = HanqiCategory.MATH
-        ),
-        HanqiTool(
-            id = "native_random",
-            title = "随机数与决策",
-            description = "离线区间抽号、抛硬币与随机决策",
-            url = "",
-            category = HanqiCategory.MATH,
-            nativeRoute = ROUTE_NATIVE_RANDOM
         ),
 
         // 辞典与学习（免登录）

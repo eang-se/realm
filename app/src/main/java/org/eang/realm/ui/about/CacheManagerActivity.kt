@@ -4,7 +4,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import kotlinx.coroutines.launch
 import org.eang.realm.core.download.RealmDownloadManager
 import org.eang.realm.core.storage.CacheManager
@@ -63,7 +63,7 @@ class CacheManagerActivity : AppCompatActivity() {
         }
 
         binding.rowCookies.setOnClickListener {
-            MaterialAlertDialogBuilder(this)
+            GlassDialog(this)
                 .setTitle("清除站点数据")
                 .setMessage("清除后网页登录态与部分 H5 游戏本地存档将被重置，是否继续？")
                 .setPositiveButton("确认清除") { _, _ ->
@@ -82,7 +82,7 @@ class CacheManagerActivity : AppCompatActivity() {
             val values = intArrayOf(80, 150, 300, 500)
             val current = CacheManager.getMaxImageCacheMb(this)
             val checked = values.indexOf(current).takeIf { it >= 0 } ?: 1
-            MaterialAlertDialogBuilder(this)
+            GlassDialog(this)
                 .setTitle("图片磁盘缓存上限")
                 .setSingleChoiceItems(options, checked) { dialog, which ->
                     CacheManager.setMaxImageCacheMb(this, values[which])

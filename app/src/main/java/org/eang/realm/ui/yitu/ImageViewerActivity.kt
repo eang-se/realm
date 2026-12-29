@@ -16,7 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import coil.load
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import kotlinx.coroutines.launch
 import org.eang.realm.core.storage.ImageSaver
 import org.eang.realm.core.ui.SystemBarsHelper
@@ -176,7 +176,7 @@ class ImageViewerActivity : AppCompatActivity() {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 val options = arrayOf("桌面壁纸", "锁屏壁纸", "桌面与锁屏")
-                MaterialAlertDialogBuilder(this)
+                GlassDialog(this)
                     .setTitle("设为壁纸")
                     .setItems(options) { _, which ->
                         val flag = when (which) {

@@ -17,7 +17,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
 import kotlinx.coroutines.launch
 import org.eang.realm.R
 import org.eang.realm.core.download.DownloadStatus
@@ -82,7 +82,7 @@ class DownloadManagerActivity : AppCompatActivity() {
     }
 
     private fun promptDelete(task: DownloadTask) {
-        MaterialAlertDialogBuilder(this)
+        GlassDialog(this)
             .setTitle("移除下载记录")
             .setMessage("选择移除「${task.fileName}」的方式：")
             .setPositiveButton("仅删记录") { _, _ ->

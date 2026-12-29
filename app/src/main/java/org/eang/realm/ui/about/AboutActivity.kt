@@ -13,7 +13,8 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.eang.realm.core.ui.GlassDialog
+import org.eang.realm.core.ui.validated
 import kotlinx.coroutines.launch
 import org.eang.realm.BuildConfig
 import org.eang.realm.core.download.RealmDownloadManager
@@ -45,7 +46,6 @@ class AboutActivity : AppCompatActivity() {
         binding.tvHeroVersion.text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
         binding.tvVersionCode.text = BuildConfig.VERSION_NAME
 
-        refreshThemeValue()
         refreshAppLockStatus()
         refreshCacheSize()
         setupRows()
@@ -53,31 +53,11 @@ class AboutActivity : AppCompatActivity() {
 
     private fun setupRows() {
         binding.rowCheckUpdate.setOnClickListener { checkUpdate() }
-        binding.rowCheckUpdate.setOnLongClickListener {
-            val enabled = !PreferencesManager.isAutoUpdateEnabled(this)
-            PreferencesManager.setAutoUpdateEnabled(this, enabled)
-            Toast.makeText(
-                this,
-                if (enabled) "已开启启动自动检查更新" else "已关闭启动自动检查更新",
-                Toast.LENGTH_SHORT
-            ).show()
+        binding.rowAutoUpdate.setOnClickListener {
+            PreferencesManager.setAutoUpdateEnabled(this, !PreferencesManager.isAutoUpdateEnabled(this))
             refreshAutoUpdateHint()
-            true
         }
         refreshAutoUpdateHint()
-
-        binding.rowThemeMode.setOnClickListener {
-            val modes = arrayOf("浅色模式", "深色模式", "跟随系统")
-            val current = PreferencesManager.getThemeMode(this)
-            MaterialAlertDialogBuilder(this)
-                .setTitle("主题外观")
-                .setSingleChoiceItems(modes, current) { dialog, which ->
-                    PreferencesManager.setThemeMode(this, which)
-                    refreshThemeValue()
-                    dialog.dismiss()
-                }
-                .show()
-        }
 
         binding.rowAppLock.setOnClickListener { manageAppLock() }
 
@@ -86,7 +66,7 @@ class AboutActivity : AppCompatActivity() {
         }
 
         binding.rowTeam.setOnClickListener {
-            MaterialAlertDialogBuilder(this)
+            GlassDialog(this)
                 .setTitle("制作团队")
                 .setMessage(
                     "原出品方与监督方：\nBkI.OL（BkI工作室一光计划）\n\n" +
@@ -103,7 +83,7 @@ class AboutActivity : AppCompatActivity() {
         }
 
         binding.rowAgeRating.setOnClickListener {
-            MaterialAlertDialogBuilder(this)
+            GlassDialog(this)
                 .setTitle("适龄标示")
                 .setMessage("本软件适用年龄 16+，限制级图源默认关闭且仅限成年人开启。\n\n请确保您的使用行为符合所在国家或地区的法律法规。")
                 .setPositiveButton("确定", null)
@@ -111,20 +91,23 @@ class AboutActivity : AppCompatActivity() {
         }
 
         binding.rowParams.setOnClickListener {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("版本参数")
+            GlassDialog(this)
+                .setTitle("应用信息与来源")
                 .setMessage(
                     "主程序：${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）\n" +
-                        "首页 · 发现 · 收藏 · 我的\n" +
-                        "弋游 · 分游戏手柄与屏幕设置\n" +
+                        "新番排期 · 长门番堂（yuc.wiki）\n" +
+                        "碎语与诗词 · 一言、今日诗词\n" +
                         "当前系统：Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
-                        "最低支持：Android 6.0 (API 23)"
+                        "最低支持：Android 6.0 (API 23)\n\n" +
+                        "开源组件 · AndroidX、Material、Coil、OkHttp、jsoup\n" +
+                        "源码许可 · MIT\n\n" +
+                        "反馈 · ${org.eang.realm.data.legal.RealmLegalDocs.CONTACT}"
                 )
                 .setPositiveButton("确定", null)
                 .show()
         }
 
-        binding.rowGitee.setOnClickListener {
+        binding.rowProject.setOnClickListener {
             BrowserActivity.open(this, org.eang.realm.data.legal.RealmLegalDocs.GITHUB_URL, "GitHub")
         }
     }
@@ -139,7 +122,7 @@ class AboutActivity : AppCompatActivity() {
             promptSetNewPin()
         } else {
             val options = arrayOf("修改密码", "关闭密码锁")
-            MaterialAlertDialogBuilder(this)
+            GlassDialog(this)
                 .setTitle("启动密码锁")
                 .setItems(options) { _, which ->
                     verifyCurrentPin(currentPin) {
@@ -169,18 +152,22 @@ class AboutActivity : AppCompatActivity() {
             isSingleLine = true
         }
         box.addView(et)
-        MaterialAlertDialogBuilder(this)
+        val dialog = GlassDialog(this)
             .setTitle("验证身份")
             .setView(box)
-            .setPositiveButton("确定") { _, _ ->
-                if (et.text.toString() == expected) {
-                    onVerified()
-                } else {
-                    Toast.makeText(this, "密码错误", Toast.LENGTH_SHORT).show()
-                }
-            }
+            .setPositiveButton("确定", null)
             .setNegativeButton("取消", null)
             .show()
+        dialog.validated {
+            if (et.text.toString() == expected) {
+                onVerified()
+                true
+            } else {
+                et.error = "密码错误"
+                et.selectAll()
+                false
+            }
+        }
     }
 
     private fun promptSetNewPin() {
@@ -196,34 +183,37 @@ class AboutActivity : AppCompatActivity() {
             isSingleLine = true
         }
         box.addView(et)
-        MaterialAlertDialogBuilder(this)
+        box.orientation = LinearLayout.VERTICAL
+        val confirm = EditText(this).apply {
+            isSingleLine = true
+            hint = "再次输入密码"
+            inputType = et.inputType
+        }
+        box.addView(confirm)
+        val dialog = GlassDialog(this)
             .setTitle("设置启动密码")
             .setView(box)
-            .setPositiveButton("保存") { _, _ ->
-                val pin = et.text.toString().trim()
-                if (pin.isEmpty()) {
-                    Toast.makeText(this, "密码不能为空", Toast.LENGTH_SHORT).show()
-                } else {
-                    PreferencesManager.setAppLockPin(this, pin)
-                    refreshAppLockStatus()
-                    Toast.makeText(this, "启动密码已设置", Toast.LENGTH_SHORT).show()
-                }
-            }
+            .setPositiveButton("保存", null)
             .setNegativeButton("取消", null)
             .show()
+        dialog.validated {
+            val pin = et.text.toString()
+            when {
+                pin.isBlank() -> { et.error = "请填写密码"; false }
+                confirm.text.toString() != pin -> { confirm.error = "两次输入不一致"; false }
+                else -> {
+                    PreferencesManager.setAppLockPin(this, pin)
+                    refreshAppLockStatus()
+                    Toast.makeText(this, "已设置启动密码", Toast.LENGTH_SHORT).show()
+                    true
+                }
+            }
+        }
     }
 
     private fun refreshAutoUpdateHint() {
-        val auto = PreferencesManager.isAutoUpdateEnabled(this)
-        binding.tvUpdateStatus.text = if (auto) "自动检查 · 开启" else "仅手动检查"
-    }
-
-    private fun refreshThemeValue() {
-        binding.tvThemeValue.text = when (PreferencesManager.getThemeMode(this)) {
-            PreferencesManager.THEME_DARK -> "深色模式"
-            PreferencesManager.THEME_SYSTEM -> "跟随系统"
-            else -> "浅色模式"
-        }
+        binding.tvAutoUpdate.text = if (PreferencesManager.isAutoUpdateEnabled(this)) "已开启" else "已关闭"
+        binding.tvUpdateStatus.text = "手动检查"
     }
 
     override fun onResume() {
@@ -247,7 +237,7 @@ class AboutActivity : AppCompatActivity() {
             }.onSuccess { info ->
                 binding.tvUpdateStatus.text = "v${info.versionName}"
                 if (info.versionCode > BuildConfig.VERSION_CODE && info.apkUrl.isNotBlank()) {
-                    MaterialAlertDialogBuilder(this@AboutActivity)
+                    GlassDialog(this@AboutActivity)
                         .setTitle("发现新版本 v${info.versionName}")
                         .setMessage(
                             "当前版本：v${BuildConfig.VERSION_NAME}\n" +
@@ -263,7 +253,7 @@ class AboutActivity : AppCompatActivity() {
                         .setNegativeButton("取消", null)
                         .show()
                 } else {
-                    MaterialAlertDialogBuilder(this@AboutActivity)
+                    GlassDialog(this@AboutActivity)
                         .setTitle("已是最新版本")
                         .setMessage("当前版本：v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n远程版本：v${info.versionName} (${info.versionCode})")
                         .setPositiveButton("确定", null)
@@ -271,7 +261,7 @@ class AboutActivity : AppCompatActivity() {
                 }
             }.onFailure { err ->
                 binding.tvUpdateStatus.text = "检查失败"
-                MaterialAlertDialogBuilder(this@AboutActivity)
+                GlassDialog(this@AboutActivity)
                     .setTitle("检查更新失败")
                     .setMessage(err.message ?: "网络连接异常")
                     .setPositiveButton("确定", null)
