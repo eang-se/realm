@@ -259,12 +259,12 @@ class MainActivity : AppCompatActivity() {
         val verse = binding.quoteGlass.layoutParams as LinearLayout.LayoutParams
         // Keep the shortcut row clear of the recent bar when a verse wraps.
         val extra = (binding.quoteGlass.height - dp(72)).coerceAtLeast(0)
-        val space = if (compact) (height - dp(430) - extra).coerceAtLeast(dp(32)) else dp(12)
+        val space = if (compact) (height - dp(452) - extra).coerceAtLeast(dp(24)) else dp(12)
         if (verse.topMargin != space) {
             verse.topMargin = space
             binding.quoteGlass.layoutParams = verse
         }
-        val target = (height - dp(510) - extra).coerceIn(dp(36), dp(238))
+        val target = (height - dp(540) - extra).coerceIn(dp(28), dp(220))
         if (target != gap.topMargin) {
             gap.topMargin = target
             binding.dateLabel.layoutParams = gap
@@ -355,19 +355,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun reserveDockSpace() {
         val dock = binding.navDock
-        val height = dock.height + (dock.layoutParams as FrameLayout.LayoutParams).bottomMargin + dp(6)
-        val room = height + if (binding.recent.isVisible) dp(62) else 0
+        val height = dock.height + (dock.layoutParams as FrameLayout.LayoutParams).bottomMargin + dp(8)
+        val room = height + if (binding.recent.isVisible) dp(64) else 0
         val params = binding.home.layoutParams as FrameLayout.LayoutParams
         if (params.bottomMargin != room) {
             params.bottomMargin = room
             binding.home.layoutParams = params
+            binding.home.post { sizeCover() }
         }
         val directory = binding.directory.layoutParams as FrameLayout.LayoutParams
         if (directory.bottomMargin != height) {
             directory.bottomMargin = height
             binding.directory.layoutParams = directory
         }
-        binding.results.setPadding(0, dp(4), 0, dp(4))
+        binding.results.setPadding(0, dp(4), 0, dp(10))
     }
 
     private fun recentBar() {
@@ -609,13 +610,14 @@ class MainActivity : AppCompatActivity() {
                 addView(TextView(context).apply {
                     text = title
                     textSize = 10f
+                    paint.isFakeBoldText = true
                     setTextColor(Color.WHITE)
                     gravity = Gravity.CENTER
                     background = GradientDrawable(
                         GradientDrawable.Orientation.BOTTOM_TOP,
-                        intArrayOf(0xCC0A121D.toInt(), 0x000A121D)
+                        intArrayOf(0xE0081320.toInt(), 0x00081320)
                     )
-                    setPadding(dp(4), dp(8), dp(4), dp(4))
+                    setPadding(dp(4), dp(10), dp(4), dp(4))
                 }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
                 setOnClickListener { changeCover(key) }
             }

@@ -96,6 +96,7 @@ object Library {
             "pins" -> EntryIconStyle(R.drawable.ic_vec_tune, R.color.accentTools, R.color.accentToolsBg)
             "history" -> EntryIconStyle(R.drawable.ic_vec_explore, R.color.accentYitu, R.color.accentYituBg)
             "about" -> EntryIconStyle(R.drawable.ic_vec_info, R.color.brandPrimary, R.color.brandPrimaryContainer)
+            "license" -> EntryIconStyle(R.drawable.home_book, null, R.color.accentToolsBg, paddingDp = 6)
             else -> EntryIconStyle(R.drawable.ic_vec_info, R.color.textColorSecondary, R.color.surfaceCardVariant)
         }
     }

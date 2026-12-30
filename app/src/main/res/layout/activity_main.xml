@@ -100,7 +100,10 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="118dp"
                         android:letterSpacing="0.06"
-                        android:textColor="#FFFFFFFF"
+                        android:shadowColor="#80000000"
+                        android:shadowDy="1"
+                        android:shadowRadius="4"
+                        android:textColor="#F2FFFFFF"
                         android:textSize="12sp" />
 
                     <TextView
@@ -198,6 +201,11 @@
                         android:layout_weight="1"
                         android:orientation="horizontal"
                         android:baselineAligned="false"/>
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="28dp"
+                        android:alpha="0.55"
+                        android:background="@color/surfaceStroke" />
                     <ImageButton
                         android:id="@+id/editLink"
                         android:layout_width="44dp"

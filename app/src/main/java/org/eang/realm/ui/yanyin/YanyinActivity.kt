@@ -212,7 +212,7 @@ class YanyinActivity : AppCompatActivity() {
         binding.tvQuoteBadge.text = q.category.ifBlank { "碎语" }
         binding.tvQuoteBody.text = if (q.id.startsWith("verse-")) q.text.replace("，", "，\n") else q.text
         binding.tvQuoteMeta.text = buildQuoteMeta(q)
-        binding.folio.text = "—  ${deck.number.toString().padStart(2, '0')}  —"
+        binding.folio.text = if (deck.number == 1) "轻触或左滑翻页  ·  01" else "—  ${deck.number.toString().padStart(2, '0')}  —"
         binding.quoteScroll.scrollTo(0, 0)
         renderQuoteFavoriteState(PreferencesManager.isQuoteFavorited(this, q))
     }

@@ -5,20 +5,20 @@
         <shape>
             <gradient
                 android:angle="270"
-                android:startColor="#6E09111C"
-                android:centerColor="#0409111C"
-                android:centerY="0.34"
-                android:endColor="#0009111C" />
+                android:startColor="#66081320"
+                android:centerColor="#08081320"
+                android:centerY="0.32"
+                android:endColor="#00081320" />
         </shape>
     </item>
-    <!-- Deep cinematic bottom scrim so white greeting & quote pop over any illustration -->
+    <!-- Balanced cinematic bottom scrim so date, greeting & quote remain crisp over bright artwork -->
     <item>
         <shape>
             <gradient
                 android:angle="90"
-                android:startColor="#C414293B"
-                android:centerColor="#450E2436"
-                android:centerY="0.38"
+                android:startColor="#D80E2234"
+                android:centerColor="#6B0E2234"
+                android:centerY="0.44"
                 android:endColor="#000B121D" />
         </shape>
     </item>

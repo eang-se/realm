@@ -86,6 +86,11 @@ class FenfanActivity : AppCompatActivity() {
         bar.addView(icon(R.drawable.ic_vec_refresh, "更新番表") { load(true) })
         root.addView(bar, -1, px(64))
         val entry = line().apply { background = glass(18) }
+        val searchIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_vec_search)
+            setColorFilter(getColor(R.color.textColorSecondary))
+            setPadding(px(14), 0, 0, 0)
+        }
         val clear = icon(R.drawable.ic_vec_close, "清空搜索") { search.text.clear() }
         search = EditText(this).apply {
             background = null
@@ -93,7 +98,7 @@ class FenfanActivity : AppCompatActivity() {
             hint = "搜本季片名、题材、声优"
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setPadding(px(16), 0, 0, 0)
+            setPadding(px(10), 0, 0, 0)
             setText(state?.getString("query").orEmpty())
             clear.isVisible = text.isNotEmpty()
             doAfterTextChanged {
@@ -106,6 +111,7 @@ class FenfanActivity : AppCompatActivity() {
                 true
             }
         }
+        entry.addView(searchIcon, px(34), px(20))
         entry.addView(search, LinearLayout.LayoutParams(0, px(48), 1f))
         entry.addView(clear)
         root.addView(entry, LinearLayout.LayoutParams(-1, -2).apply { setMargins(px(16), px(4), px(16), px(10)) })
@@ -267,7 +273,8 @@ class FenfanActivity : AppCompatActivity() {
                     chip.text = if (season == current) "本周" else "按周"
                 }
                 chip.isSelected = key == selected || (key == -3 && weekly)
-                chip.background = if (chip.isSelected) glass(18).apply { setColor(getColor(R.color.brandPrimary)) }
+                val chipRadius = if (parent === modes) 20 else 18
+                chip.background = if (chip.isSelected) glass(chipRadius).apply { setColor(getColor(R.color.brandPrimary)) }
                     else if (parent === days) glass(18) else null
                 chip.setTextColor(getColor(if (chip.isSelected) R.color.brandOnPrimary else R.color.textColorPrimary))
             }

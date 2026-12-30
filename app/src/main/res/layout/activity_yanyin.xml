@@ -27,9 +27,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/surfaceCard"
-            app:tabIndicatorColor="@color/accentYanyin"
+            app:tabIndicatorColor="@color/brandPrimary"
             app:tabIndicatorFullWidth="false"
-            app:tabSelectedTextColor="@color/accentYanyin"
+            app:tabSelectedTextColor="@color/brandPrimary"
             app:tabTextColor="@color/textColorSecondary" />
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -77,9 +77,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="top|start"
-                    android:alpha="0.22"
+                    android:alpha="0.18"
                     android:text="“"
-                    android:textColor="@color/accentYanyin"
+                    android:textColor="@color/brandPrimary"
                     android:textSize="64sp"
                     android:textStyle="bold" />
 
@@ -106,7 +106,7 @@
                         android:paddingEnd="10dp"
                         android:paddingBottom="3dp"
                         android:text="一言"
-                        android:textColor="@color/accentYanyin"
+                        android:textColor="@color/brandPrimary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
@@ -140,7 +140,7 @@
                     android:layout_gravity="bottom|start"
                     android:background="@drawable/bg_pill_subtle"
                     android:src="@drawable/ic_vec_arrow_back"
-                    app:tint="@color/accentYanyin"
+                    app:tint="@color/brandPrimary"
                     android:visibility="invisible"
                     android:contentDescription="上一页" />
                 <TextView
@@ -174,22 +174,27 @@
                     android:layout_weight="1.4"
                     android:text="下一页"
                     android:paddingStart="4dp" android:paddingEnd="4dp"
-                    app:backgroundTint="@color/accentYanyin"
+                    app:backgroundTint="@color/brandPrimary"
                     app:cornerRadius="16dp"
                     app:icon="@drawable/ic_vec_arrow_forward"
                     app:iconGravity="textStart" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCopyQuote"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:text="复制"
+                    android:textColor="@color/brandPrimary"
                     android:paddingStart="4dp" android:paddingEnd="4dp"
+                    app:backgroundTint="@color/surfaceCard"
+                    app:strokeColor="@color/surfaceStroke"
+                    app:strokeWidth="1dp"
                     app:cornerRadius="16dp"
                     app:icon="@drawable/ic_vec_copy"
+                    app:iconTint="@color/brandPrimary"
                     app:iconGravity="textStart" />
 
                 <ImageButton
@@ -358,20 +363,25 @@
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1.3"
                     android:text="换一篇"
-                    app:backgroundTint="@color/accentYanyin"
+                    app:backgroundTint="@color/brandPrimary"
                     app:cornerRadius="14dp"
                     app:icon="@drawable/ic_vec_refresh"
                     app:iconGravity="textStart" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCopyEssay"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
                     android:layout_height="46dp"
                     android:layout_weight="1"
                     android:text="复制全文"
+                    android:textColor="@color/brandPrimary"
+                    app:backgroundTint="@color/surfaceCard"
+                    app:strokeColor="@color/surfaceStroke"
+                    app:strokeWidth="1dp"
                     app:cornerRadius="14dp"
                     app:icon="@drawable/ic_vec_copy"
+                    app:iconTint="@color/brandPrimary"
                     app:iconGravity="textStart" />
             </LinearLayout>
         </LinearLayout>
