@@ -52,12 +52,20 @@ class AboutActivity : AppCompatActivity() {
     }
 
     private fun setupRows() {
-        binding.rowCheckUpdate.setOnClickListener { checkUpdate() }
-        binding.rowAutoUpdate.setOnClickListener {
-            PreferencesManager.setAutoUpdateEnabled(this, !PreferencesManager.isAutoUpdateEnabled(this))
+        if (BuildConfig.BUILD_TYPE == "parallel") {
+            binding.rowAutoUpdate.visibility = android.view.View.GONE
+            binding.tvUpdateStatus.text = "共存版 · GitHub"
+            binding.rowCheckUpdate.setOnClickListener {
+                BrowserActivity.open(this, "https://github.com/eang-se/realm/releases", "之境 · 共存版下载")
+            }
+        } else {
+            binding.rowCheckUpdate.setOnClickListener { checkUpdate() }
+            binding.rowAutoUpdate.setOnClickListener {
+                PreferencesManager.setAutoUpdateEnabled(this, !PreferencesManager.isAutoUpdateEnabled(this))
+                refreshAutoUpdateHint()
+            }
             refreshAutoUpdateHint()
         }
-        refreshAutoUpdateHint()
 
         binding.rowAppLock.setOnClickListener { manageAppLock() }
 

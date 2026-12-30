@@ -23,8 +23,8 @@ android {
         applicationId = "org.eang.realm"
         minSdk = 23
         targetSdk = 35
-        versionCode = 350000
-        versionName = "3.5.0"
+        versionCode = 360000
+        versionName = "3.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -51,6 +51,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        create("parallel") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".parallel"
+            versionNameSuffix = "-parallel"
+            matchingFallbacks += "release"
         }
         debug {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")

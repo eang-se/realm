@@ -44,8 +44,12 @@ object Library {
     val tabs = listOf("单位换算", "随机决策", "科学计算", "编码文本", "进制色值", "日期倒数", "番茄专注")
     private val tips = listOf("长度、温度、质量与存储", "抽号、抛硬币、随机选择", "计算器 · 三角函数与表达式",
         "Base64、URL、哈希与字数统计", "RGB、HEX 调色板与进制转换", "日期间隔与天数推算", "番茄钟 · 倒计时与休息")
-    private val icons = listOf(R.drawable.emoji_wrench, R.drawable.emoji_game_die, R.drawable.emoji_puzzle_piece,
-        R.drawable.emoji_books, R.drawable.emoji_artist_palette, R.drawable.emoji_calendar, R.drawable.emoji_hourglass_not_done)
+    private val toolIcons = listOf(
+        R.drawable.home_convert to R.color.accentYituBg, R.drawable.home_dice to R.color.accentYiyouBg,
+        R.drawable.home_calc to R.color.accentYanyinBg, R.drawable.home_code to R.color.accentHanqiBg,
+        R.drawable.home_palette to R.color.accentToolsBg, R.drawable.home_days to R.color.accentGalleryBg,
+        R.drawable.home_focus to R.color.accentFenfanBg
+    )
     private val base = listOf(
         Entry("yitu", "一图", "壁纸与插画", R.drawable.emoji_camera_with_flash),
         Entry("yiyou", "弋游", "游戏大厅", R.drawable.emoji_video_game),
@@ -59,7 +63,7 @@ object Library {
         Entry("sound", "环境音", "怡音 · 离线白噪声", R.drawable.emoji_headphone),
         Entry("cache", "缓存管理", "清理缓存与调整空间上限", R.drawable.emoji_wrench),
         Entry("about", "设置与关于", "启动密码、缓存、更新与协议", R.drawable.emoji_compass)
-    ) + tabs.mapIndexed { i, title -> Entry("tab$i", title, tips[i], icons[i], "离线工具") }
+    ) + tabs.mapIndexed { i, title -> Entry("tab$i", title, tips[i], toolIcons[i].first, "离线工具") }
 
     fun iconStyle(entry: Entry): EntryIconStyle = when {
         entry.game != null -> {
@@ -72,20 +76,22 @@ object Library {
             }
             EntryIconStyle(entry.art, null, bg, paddingDp = 7)
         }
-        entry.image != null -> EntryIconStyle(R.drawable.ic_pillar_yitu, R.color.accentYitu, R.color.accentYituBg)
-        entry.quote != null -> EntryIconStyle(R.drawable.ic_pillar_yanyin, R.color.accentYanyin, R.color.accentYanyinBg)
+        entry.image != null -> EntryIconStyle(R.drawable.home_landscape, null, R.color.accentYituBg, paddingDp = 6)
+        entry.quote != null -> EntryIconStyle(R.drawable.home_book, null, R.color.accentYanyinBg, paddingDp = 6)
         entry.bookmark != null -> EntryIconStyle(R.drawable.ic_vec_bookmark, R.color.brandPrimary, R.color.brandPrimaryContainer)
-        entry.tool != null -> EntryIconStyle(R.drawable.ic_pillar_hanqi, R.color.accentHanqi, R.color.accentHanqiBg)
-        entry.id.startsWith("tab") -> EntryIconStyle(R.drawable.ic_pillar_tools, R.color.accentTools, R.color.accentToolsBg)
+        entry.tool != null -> EntryIconStyle(R.drawable.home_plane, null, R.color.accentHanqiBg, paddingDp = 6)
+        entry.id.startsWith("tab") -> EntryIconStyle(entry.art, null,
+            toolIcons.firstOrNull { it.first == entry.art }?.second ?: R.color.accentToolsBg, paddingDp = 6)
         else -> when (entry.id) {
-            "yitu" -> EntryIconStyle(R.drawable.ic_pillar_yitu, R.color.accentYitu, R.color.accentYituBg)
-            "yiyou" -> EntryIconStyle(R.drawable.ic_pillar_yiyou, R.color.accentYiyou, R.color.accentYiyouBg)
-            "yanyin", "essay", "sound" -> EntryIconStyle(R.drawable.ic_pillar_yanyin, R.color.accentYanyin, R.color.accentYanyinBg)
-            "fenfan" -> EntryIconStyle(R.drawable.ic_pillar_fenfan, R.color.accentFenfan, R.color.accentFenfanBg)
-            "tools", "cache" -> EntryIconStyle(R.drawable.ic_pillar_tools, R.color.accentTools, R.color.accentToolsBg)
-            "hanqi" -> EntryIconStyle(R.drawable.ic_pillar_hanqi, R.color.accentHanqi, R.color.accentHanqiBg)
-            "gallery", "cover" -> EntryIconStyle(R.drawable.ic_pillar_gallery, R.color.accentGallery, R.color.accentGalleryBg)
-            "downloads" -> EntryIconStyle(R.drawable.ic_vec_download, R.color.brandPrimary, R.color.brandPrimaryContainer)
+            "yitu" -> EntryIconStyle(R.drawable.home_landscape, null, R.color.accentYituBg, paddingDp = 6)
+            "yiyou" -> EntryIconStyle(R.drawable.home_game, null, R.color.accentYiyouBg, paddingDp = 6)
+            "sound" -> EntryIconStyle(R.drawable.home_sound, null, R.color.accentYanyinBg, paddingDp = 6)
+            "yanyin", "essay" -> EntryIconStyle(R.drawable.home_book, null, R.color.accentYanyinBg, paddingDp = 6)
+            "fenfan" -> EntryIconStyle(R.drawable.home_schedule, null, R.color.accentFenfanBg, paddingDp = 6)
+            "tools", "cache" -> EntryIconStyle(R.drawable.home_kit, null, R.color.accentToolsBg, paddingDp = 6)
+            "hanqi" -> EntryIconStyle(R.drawable.home_plane, null, R.color.accentHanqiBg, paddingDp = 6)
+            "gallery", "cover" -> EntryIconStyle(R.drawable.home_album, null, R.color.accentGalleryBg, paddingDp = 6)
+            "downloads" -> EntryIconStyle(R.drawable.home_download, null, R.color.brandPrimaryContainer, paddingDp = 6)
             "saved" -> EntryIconStyle(R.drawable.ic_vec_favorite, R.color.dangerColor, R.color.dangerContainer)
             "pins" -> EntryIconStyle(R.drawable.ic_vec_tune, R.color.accentTools, R.color.accentToolsBg)
             "history" -> EntryIconStyle(R.drawable.ic_vec_explore, R.color.accentYitu, R.color.accentYituBg)

@@ -13,6 +13,7 @@ import android.widget.*
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -99,6 +100,9 @@ class MainActivity : AppCompatActivity() {
         binding.quoteGlass.artwork = binding.cover
         binding.navDock.clipToOutline = true
         binding.home.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sizeCover() }
+        binding.quoteGlass.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) sizeCover()
+        }
         binding.home.setOnScrollChangeListener(androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, y, _, _ ->
             binding.cover.translationY = y.coerceAtMost(binding.heroContainer.height) * .24f
             binding.quoteGlass.invalidate()
@@ -253,12 +257,14 @@ class MainActivity : AppCompatActivity() {
         binding.dateLabel.isVisible = !compact
         binding.greeting.isVisible = !compact
         val verse = binding.quoteGlass.layoutParams as LinearLayout.LayoutParams
-        val space = if (compact) (height - dp(430)).coerceAtLeast(dp(32)) else dp(12)
+        // Keep the shortcut row clear of the recent bar when a verse wraps.
+        val extra = (binding.quoteGlass.height - dp(72)).coerceAtLeast(0)
+        val space = if (compact) (height - dp(430) - extra).coerceAtLeast(dp(32)) else dp(12)
         if (verse.topMargin != space) {
             verse.topMargin = space
             binding.quoteGlass.layoutParams = verse
         }
-        val target = (height - dp(510)).coerceIn(dp(36), dp(238))
+        val target = (height - dp(510) - extra).coerceIn(dp(36), dp(238))
         if (target != gap.topMargin) {
             gap.topMargin = target
             binding.dateLabel.layoutParams = gap
@@ -329,19 +335,7 @@ class MainActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(2), dp(10), dp(2), dp(10))
-                val badge = FrameLayout(context).apply {
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(13).toFloat()
-                        setColor(getColor(style.bgRes))
-                    }
-                    val pad = dp(style.paddingDp)
-                    addView(ImageView(context).apply {
-                        setImageResource(style.iconRes)
-                        style.tintRes?.let { setColorFilter(getColor(it)) }
-                        setPadding(pad, pad, pad, pad)
-                    }, FrameLayout.LayoutParams(-1, -1))
-                }
-                addView(badge, dp(38), dp(38))
+                addView(homeIcon(style, compact = true), dp(38), dp(38))
                 addView(label(entry.title, 12f).apply {
                     setPadding(dp(2), dp(7), dp(2), 0)
                     gravity = Gravity.CENTER
@@ -452,6 +446,30 @@ class MainActivity : AppCompatActivity() {
         setTextColor(getColor(R.color.textColorPrimary))
     }
 
+    private fun iconSurface(style: EntryIconStyle, compact: Boolean): GradientDrawable {
+        val base = getColor(style.bgRes)
+        val dark = ColorUtils.calculateLuminance(base) < 0.5
+        val top = ColorUtils.blendARGB(base, Color.WHITE, if (dark) .12f else .45f)
+        val edge = ColorUtils.blendARGB(base, getColor(R.color.textColorPrimary), if (dark) .15f else .08f)
+        return GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, base)).apply {
+            cornerRadius = dp(if (compact) 13 else 15).toFloat()
+            setStroke(dp(1), edge)
+        }
+    }
+
+    private fun homeIcon(style: EntryIconStyle, compact: Boolean) = ImageView(this).apply {
+        background = iconSurface(style, compact)
+        showIcon(style)
+    }
+
+    private fun ImageView.showIcon(style: EntryIconStyle) {
+        setImageResource(style.iconRes)
+        if (style.tintRes != null) setColorFilter(getColor(style.tintRes)) else clearColorFilter()
+        val pad = dp(style.paddingDp)
+        setPadding(pad, pad, pad, pad)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
     private fun buildChannels() {
         catalog.take(4).chunked(2).forEachIndexed { index, pair ->
             val row = LinearLayout(this)
@@ -462,15 +480,7 @@ class MainActivity : AppCompatActivity() {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(12), dp(12), dp(8), dp(12))
                     glassTap(22)
-                    addView(ImageView(context).apply {
-                        background = GradientDrawable().apply {
-                            cornerRadius = dp(15).toFloat()
-                            setColor(getColor(style.bgRes))
-                        }
-                        setImageResource(style.iconRes)
-                        style.tintRes?.let { setColorFilter(getColor(it)) }
-                        setPadding(dp(9), dp(9), dp(9), dp(9))
-                    }, dp(42), dp(42))
+                    addView(homeIcon(style, compact = false), dp(42), dp(42))
                     val copy = LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(dp(10), 0, 0, 0)
@@ -651,13 +661,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pick(i: Int) {
+        val pinned = Library.shortcuts(this, catalog)
         val choices = Library.pinnable(catalog)
         val sheet = GlassSheet(this)
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(12))
         }
-        layout.addView(label("替换「${Library.shortcuts(this, catalog)[i].title}」", 19f, true).apply {
+        layout.addView(label("替换「${pinned[i].title}」", 19f, true).apply {
             setPadding(dp(4), 0, dp(4), dp(12))
         })
         val query = EditText(this).apply {
@@ -675,10 +686,30 @@ class MainActivity : AppCompatActivity() {
         layout.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         fun render(text: String) {
             val items = choices.filter { it.matches(text) }
-            list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1,
-                items.map { "${it.title}   ·   ${it.group}" })
+            list.adapter = object : ArrayAdapter<Entry>(this, 0, items) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val row = convertView?.let { ItemDirectoryBinding.bind(it) }
+                        ?: ItemDirectoryBinding.inflate(layoutInflater, parent, false).apply {
+                            root.isClickable = false
+                            root.isFocusable = false
+                            root.background = null
+                            root.foreground = null
+                            action.visibility = View.GONE
+                        }
+                    val entry = items[position]
+                    val style = Library.iconStyle(entry)
+                    row.artFrame.background = iconSurface(style, compact = true)
+                    row.art.showIcon(style)
+                    row.title.text = entry.title
+                    row.detail.text = entry.detail
+                    val slot = pinned.indexOfFirst { it.id == entry.id }
+                    row.tag.isVisible = slot >= 0
+                    row.tag.text = if (slot == i) "当前" else "与第 ${slot + 1} 项交换"
+                    return row.root
+                }
+            }
             list.setOnItemClickListener { _, _, index, _ ->
-                Library.pin(this, Library.shortcuts(this, catalog), i, items[index])
+                Library.pin(this, pinned, i, items[index])
                 sheet.dismiss()
                 refresh()
                 binding.shortcuts.revealSoftly()
@@ -799,10 +830,7 @@ class MainActivity : AppCompatActivity() {
         b.tag.text = item.group
 
         val style = Library.iconStyle(item)
-        b.artFrame.background = GradientDrawable().apply {
-            cornerRadius = dp(13).toFloat()
-            setColor(getColor(style.bgRes))
-        }
+        b.artFrame.background = iconSurface(style, compact = true)
         b.artFrame.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setRoundRect(0, 0, view.width, view.height, dp(13).toFloat())
@@ -819,11 +847,8 @@ class MainActivity : AppCompatActivity() {
                 error(style.iconRes)
             }
         } else {
-            val pad = dp(style.paddingDp)
-            b.art.setPadding(pad, pad, pad, pad)
             b.art.scaleType = ImageView.ScaleType.FIT_CENTER
-            b.art.setImageResource(style.iconRes)
-            if (style.tintRes != null) b.art.setColorFilter(getColor(style.tintRes)) else b.art.clearColorFilter()
+            b.art.showIcon(style)
         }
 
         b.root.glassTap()
@@ -881,7 +906,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun runAutoUpdateCheckIfEnabled() {
-        if (sessionUpdateChecked || !PreferencesManager.isAutoUpdateEnabled(this)) return
+        if (BuildConfig.BUILD_TYPE == "parallel" || sessionUpdateChecked || !PreferencesManager.isAutoUpdateEnabled(this)) return
         sessionUpdateChecked = true
         lifecycleScope.launch {
             runCatching { updateRepo.fetchLatest() }
