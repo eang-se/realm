@@ -341,7 +341,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="应用信息与来源"
+                            android:text="参数"
                             android:textColor="@color/textColorPrimary"
                             android:textSize="15sp" />
 
@@ -349,6 +349,37 @@
                             android:id="@+id/tvVersionCode"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:textColor="@color/textColorSecondary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1px"
+                        android:layout_marginStart="16dp"
+                        android:background="@color/surfaceStroke" />
+
+                    <LinearLayout
+                        android:id="@+id/rowLicense"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="素材许可"
+                            android:textColor="@color/textColorPrimary"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Fluent Emoji · MIT"
                             android:textColor="@color/textColorSecondary"
                             android:textSize="13sp" />
                     </LinearLayout>

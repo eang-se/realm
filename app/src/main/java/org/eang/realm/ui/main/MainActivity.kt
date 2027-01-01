@@ -762,9 +762,7 @@ class MainActivity : AppCompatActivity() {
             val history = if (Library.historyEnabled(this)) "已开启" else "已关闭"
             listOf(
                 Entry("history", "使用记录", "$history · ${recent.size} 条本地记录", R.drawable.emoji_calendar)
-            ) +
-                catalog.filter { it.id == "about" } +
-                Entry("license", "素材许可", "Microsoft Fluent Emoji · MIT", R.drawable.emoji_open_book)
+            ) + catalog.filter { it.id == "about" }
         } else {
             val all = if (page == R.id.navSave) library else catalog.filterNot { it.id in listOf("about", "cache") }
             if (page == R.id.navFind && q.isBlank() && filter == "全部") {

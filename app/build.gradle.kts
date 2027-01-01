@@ -23,8 +23,8 @@ android {
         applicationId = "org.eang.realm"
         minSdk = 23
         targetSdk = 35
-        versionCode = 360000
-        versionName = "3.2.2"
+        versionCode = 27010101
+        versionName = "3.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -100,18 +100,24 @@ class AboutActivity : AppCompatActivity() {
 
         binding.rowParams.setOnClickListener {
             GlassDialog(this)
-                .setTitle("应用信息与来源")
+                .setTitle("参数")
                 .setMessage(
-                    "主程序：${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）\n" +
-                        "新番排期 · 长门番堂（yuc.wiki）\n" +
-                        "碎语与诗词 · 一言、今日诗词\n" +
-                        "当前系统：Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
-                        "最低支持：Android 6.0 (API 23)\n\n" +
-                        "开源组件 · AndroidX、Material、Coil、OkHttp、jsoup\n" +
-                        "源码许可 · MIT\n\n" +
-                        "反馈 · ${org.eang.realm.data.legal.RealmLegalDocs.CONTACT}"
+                    "版本：${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）\n" +
+                        "包名：${BuildConfig.APPLICATION_ID}\n" +
+                        "系统：Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
+                        "最低支持：Android 6.0 (API 23)\n" +
+                        "开源许可：MIT\n" +
+                        "联系：${org.eang.realm.data.legal.RealmLegalDocs.CONTACT}"
                 )
                 .setPositiveButton("确定", null)
+                .show()
+        }
+
+        binding.rowLicense.setOnClickListener {
+            GlassDialog(this)
+                .setTitle("素材许可 · Microsoft Fluent Emoji")
+                .setMessage(resources.openRawResource(org.eang.realm.R.raw.fluent_license).bufferedReader().use { it.readText() })
+                .setPositiveButton("关闭", null)
                 .show()
         }
 
